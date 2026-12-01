@@ -192,8 +192,9 @@ with `adb shell getprop ro.build.version.incremental`.
 ## Warning
 
 This is a kernel exploit. A failed plant can leave stale timerqueue state and
-panic the device. Run it only on a device you own and can recover with a hard
-reboot (Power + Volume Down, about 10 s).
+panic the device. A panic is harmless: the kernel oopses, the device restarts,
+and nothing is written to storage on the way down. Run it only on a device you
+own and can recover with a hard reboot (Power + Volume Down, about 10 s).
 
 ## License
 
