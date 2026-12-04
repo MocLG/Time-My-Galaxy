@@ -66,6 +66,7 @@ Supported builds:
 - `X210XXSCEZEB`
 - `S731BXXSBCZK3`
 - `A376BXXS7BZK1`
+- `A376BXXU1AZB7`
 
 Each build has a porter-generated `payloads/<BUILD>/profile.json`, and its
 kernel release needs a `payloads/ksud-<release>` helper. A
