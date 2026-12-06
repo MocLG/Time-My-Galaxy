@@ -3312,7 +3312,7 @@
     "TIMER_SITE_LOW16": "0x31fc",
     "VMEMMAP_BASE": "0xfffffffe00000000"
   },
-  "verified": false,
+  "verified": true,
   "warnings": [
     "MEMSTART_PAGE is board runtime data; using 0x40000 (change with --memstart-page if needed)"
   ]
