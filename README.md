@@ -49,6 +49,7 @@ needs a keystore properties file:
 
 Supported builds:
 
+- `S721BXXSGEZK1`
 - `S731BXXU9CZIF`
 - `S731BXXS9CZJ2`
 - `S731BXXS8BZG1`
