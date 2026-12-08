@@ -827,7 +827,7 @@ def derive(elf: Elf, symbols: dict[str, tuple[int, str]], funcs: list[tuple[int,
 
     # Image-relative offsets.
     image_rel = {
-        "IMG_ASHMEM_MISC": ("ashmem_miscs",),
+        "IMG_ASHMEM_MISC": ("ashmem_miscs", "ashmem_misc"),
         "IMG_ASHMEM_FOPS": ("ashmem_fops",),
         "IMG_UHID_MISC": ("uhid_misc",),
         "IMG_UHID_FOPS": ("uhid_fops",),
