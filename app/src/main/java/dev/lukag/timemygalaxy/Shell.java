@@ -33,10 +33,15 @@ final class Shell {
     private Shell() {
     }
 
+    /** True when a command would go through the local adb port rather than Shizuku. */
+    static boolean adb() {
+        return !AdbBridge.backedOff() && AdbBridge.listening();
+    }
+
     static Result capture(String command, long timeoutMs, String dir, Log log) {
         // The local adb shell gives the same uid 2000 without Shizuku, and it is
         // the only transport that still works on a boot nobody unlocked.
-        if (!AdbBridge.backedOff() && AdbBridge.listening()) {
+        if (adb()) {
             try {
                 String wrapped = dir == null || dir.isEmpty() ? command
                         : "cd " + ShizukuBridge.shellQuote(dir) + " 2>/dev/null; " + command;

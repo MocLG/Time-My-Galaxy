@@ -172,6 +172,17 @@ final class RunStore {
                 .apply();
     }
 
+    /**
+     * Takes the marker back when the run never reached the point of starting the
+     * payload, so a launch that had no shell does not lock the rest of the boot.
+     */
+    static void unplant(Context context) {
+        context.getSharedPreferences(LEDGER, Context.MODE_PRIVATE).edit()
+                .remove(KEY_BUILD)
+                .putLong(KEY_PLANT_AT, 0)
+                .apply();
+    }
+
     static Begin begin(Context context, String build, boolean verified, int rev) {
         return begin(context, build, verified, rev, false);
     }

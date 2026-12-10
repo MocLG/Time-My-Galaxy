@@ -1,9 +1,12 @@
 package dev.lukag.timemygalaxy;
 
-import java.io.ByteArrayInputStream;
+import android.content.Context;
+
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -36,7 +39,14 @@ final class PayloadStore {
     /** Required in every bundle, whichever provider is selected. */
     static final String[] FILES = {"wr_timerfd", "wr_exec", "ksud"};
 
+    private static volatile Context app;
+
     private PayloadStore() {
+    }
+
+    /** Called from the entry points that stage a payload, app or boot receiver. */
+    static void init(Context context) {
+        app = context.getApplicationContext();
     }
 
     static String remotePath(String name) {
@@ -83,6 +93,7 @@ final class PayloadStore {
                     + String.join(", ", missing));
         }
         ensureRemoteDir();
+        File staged = stageDir();
 
         for (String name : FILES) {
             File local = name.equals("ksud") ? ksudFor(dir, provider) : new File(dir, name);
@@ -90,9 +101,7 @@ final class PayloadStore {
             String localDigest = digest(local);
             log.line("[*] staging " + remote + " (" + local.length() + " bytes, "
                     + provider.label + ")");
-            try (InputStream in = new FileInputStream(local)) {
-                ShizukuBridge.writeFile(remote, "755", in);
-            }
+            copyToRemote(copyToStage(local, staged), remote, "755");
             String remoteDigest = remoteDigest(remote);
             if (!localDigest.equalsIgnoreCase(remoteDigest)) {
                 throw new IOException("hash mismatch for " + remote
@@ -113,16 +122,14 @@ final class PayloadStore {
         String body = "# Time My Galaxy run options\n"
                 + "disable_modules=" + (disableModules ? 1 : 0) + "\n"
                 + "soft_reboot=" + (softReboot ? 1 : 0) + "\n";
-        ShizukuBridge.writeFile(OPTS_REMOTE, "644",
-                new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
+        putText(OPTS_REMOTE, "644", body);
         log.line("[i] options: modules " + (disableModules ? "disabled" : "untouched")
                 + ", soft reboot " + (softReboot ? "after root" : "off"));
     }
 
     /** The helper reads this to pick the late-load arguments and manager package. */
     static void writeProvider(Provider provider, Log log) throws Exception {
-        byte[] data = provider.id.getBytes(StandardCharsets.UTF_8);
-        ShizukuBridge.writeFile(PROVIDER_REMOTE, "644", new ByteArrayInputStream(data));
+        putText(PROVIDER_REMOTE, "644", provider.id);
         String after = remoteText(PROVIDER_REMOTE);
         if (!provider.id.equals(after)) {
             throw new IOException("provider marker reads '" + after + "', want '"
@@ -148,10 +155,68 @@ final class PayloadStore {
         return missing;
     }
 
+    /**
+     * Files go out through the shell rather than a byte pipe: the app copies
+     * each one to its external files directory, which uid 2000 can read, and
+     * the shell copies it the rest of the way into /data/local/tmp. That works
+     * over the adb port with no Shizuku, and over Shizuku unchanged.
+     */
+    private static File copyToStage(File source, File staged) throws IOException {
+        File target = new File(staged, source.getName());
+        try (InputStream in = new FileInputStream(source);
+             OutputStream output = new FileOutputStream(target)) {
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                output.write(buffer, 0, read);
+            }
+        }
+        return target;
+    }
+
+    private static void putText(String remote, String mode, String text) throws Exception {
+        File staged = stageDir();
+        File target = new File(staged, "text");
+        try (OutputStream output = new FileOutputStream(target)) {
+            output.write(text.getBytes(StandardCharsets.UTF_8));
+        }
+        copyToRemote(target, remote, mode);
+    }
+
+    private static void copyToRemote(File source, String remote, String mode) throws Exception {
+        String command = "mkdir -p " + ShizukuBridge.shellQuote(REMOTE_DIR)
+                + " && rm -f " + ShizukuBridge.shellQuote(remote)
+                + " && cp " + ShizukuBridge.shellQuote(source.getAbsolutePath())
+                + " " + ShizukuBridge.shellQuote(remote)
+                + " && chmod " + mode + " " + ShizukuBridge.shellQuote(remote)
+                + " && echo copied";
+        Shell.Result result = Shell.capture(command, 60_000L, null, null);
+        if (!result.out.contains("copied")) {
+            throw new IOException("cannot copy " + remote + ": "
+                    + (result.out.trim().isEmpty() ? "no output" : result.out.trim()));
+        }
+    }
+
+    /** A directory the shell can read without any transport of its own. */
+    private static File stageDir() throws IOException {
+        Context context = app;
+        if (context == null) {
+            throw new IOException("payload store is not initialised");
+        }
+        File base = context.getExternalFilesDir(null);
+        if (base == null) {
+            throw new IOException("external files directory is not available");
+        }
+        File staged = new File(base, "stage");
+        if (!staged.isDirectory() && !staged.mkdirs() && !staged.isDirectory()) {
+            throw new IOException("cannot create " + staged);
+        }
+        return staged;
+    }
+
     private static void ensureRemoteDir() throws Exception {
-        String out = ShizukuBridge.capture(new String[]{"/system/bin/sh", "-c",
-                        "mkdir -p " + ShizukuBridge.shellQuote(REMOTE_DIR) + " && echo ok"},
-                null, "/data/local/tmp").trim();
+        String out = Shell.capture("mkdir -p " + ShizukuBridge.shellQuote(REMOTE_DIR)
+                + " && echo ok", 10_000L, null, null).out.trim();
         if (!out.contains("ok")) {
             throw new IOException("cannot create " + REMOTE_DIR
                     + (out.isEmpty() ? "" : ": " + out));
@@ -159,14 +224,14 @@ final class PayloadStore {
     }
 
     private static String remoteText(String remote) throws Exception {
-        String out = ShizukuBridge.capture(new String[]{"/system/bin/sh", "-c",
-                "cat " + ShizukuBridge.shellQuote(remote)}, null, REMOTE_DIR).trim();
+        String out = Shell.capture("cat " + ShizukuBridge.shellQuote(remote),
+                10_000L, REMOTE_DIR, null).out.trim();
         return out.startsWith("error:") ? null : out;
     }
 
     private static String remoteDigest(String remote) throws Exception {
-        String out = ShizukuBridge.capture(new String[]{"/system/bin/sh", "-c",
-                        "sha256sum " + ShizukuBridge.shellQuote(remote)}, null, REMOTE_DIR).trim();
+        String out = Shell.capture("sha256sum " + ShizukuBridge.shellQuote(remote),
+                15_000L, REMOTE_DIR, null).out.trim();
         String[] parts = out.split("\\s+");
         if (parts.length == 0 || !parts[0].matches("[0-9a-fA-F]{64}")) {
             throw new IOException("sha256sum produced no usable output for " + remote

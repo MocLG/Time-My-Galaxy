@@ -68,10 +68,6 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
 
     private static final int REQUEST_SHIZUKU = 0x5752;
     private static final int REQUEST_CUSTOM_ZIP = 0x5753;
-    private static final String SHELL_PATH =
-            "/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:"
-                    + "/apex/com.android.virt/bin:/system_ext/bin:/system/bin:/system/xbin:"
-                    + "/odm/bin:/vendor/bin:/vendor/xbin";
     private static final long SUPERVISE_MS = 6 * 60 * 1000L;
     private static final long POLL_MS = 500L;
     private static final int LOG_LIMIT = 150_000;
@@ -188,6 +184,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         setTheme(darkTheme ? R.style.Theme_TMG_Dark : R.style.Theme_TMG);
         super.onCreate(savedInstanceState);
         AdbBridge.init(this);
+        PayloadStore.init(this);
         AdbBridge.refreshAsync();
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_main);
@@ -204,7 +201,14 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
 
         appendLog("Time-My-Galaxy\n");
-        appendLog("Transport: Shizuku shell (uid 2000)\n\n");
+        // Named from a probe, not a guess: on a device whose port is set up the
+        // run never touches Shizuku, and the log has to say so.
+        executor.execute(() -> {
+            boolean adb = Shell.adb();
+            ui.post(() -> appendLog("Transport: "
+                    + (adb ? "adb shell on 127.0.0.1:" + AdbBridge.PORT : "Shizuku")
+                    + " (uid 2000)\n\n"));
+        });
         refreshStatus();
         refreshVersionLine();
         maybeAutoCheck();
@@ -338,7 +342,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
 
         logView.setTextColor(ansiDefaultColor);
         logScroll.setOnScrollChangeListener((v, x, y, oldX, oldY) -> followLogs = isLogAtBottom());
-        shizukuChip.setOnClickListener(v -> requestShizuku());
+        shizukuChip.setOnClickListener(v -> transportChip());
         buildChip.setOnClickListener(v -> refetchPayload());
         runButton.setOnClickListener(v -> confirmRun());
         copyButton.setOnClickListener(v -> copyLog());
@@ -1027,6 +1031,29 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
     }
 
+    /**
+     * The chip names whichever transport is in use, so tapping it must not jump
+     * to Shizuku when the adb shell is the one answering. It re-probes the port
+     * first, and only asks for Shizuku when nothing else answers.
+     */
+    private void transportChip() {
+        executor.execute(() -> {
+            boolean adb = AdbBridge.probe(this, 2000);
+            ui.post(() -> {
+                refreshStatus();
+                if (adb) {
+                    appendLog("[+] adb shell answers on 127.0.0.1:" + AdbBridge.PORT
+                            + " (uid 2000, no Shizuku needed)\n");
+                } else if (ShizukuBridge.isRunning()) {
+                    appendLog("[i] adb shell is not answering; using Shizuku\n");
+                    refreshStatus();
+                } else {
+                    requestShizuku();
+                }
+            });
+        });
+    }
+
     private void requestShizuku() {
         if (!ShizukuBridge.isRunning()) {
             new MaterialAlertDialogBuilder(this)
@@ -1239,30 +1266,31 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                     appendLog("[!] manager: step failed: " + message(t) + "\n");
                 }
 
-                String[] env = new String[]{
-                        "PATH=" + SHELL_PATH,
-                        "HOME=" + PayloadStore.REMOTE_DIR,
-                        "TK_SPRAY=socket",
-                };
-                // New session + file-backed stdio: neither Shizuku's process
+                // New session + file-backed stdio: neither a transport's process
                 // group nor its log pipe can end the exploit when it restarts.
-                String launch = Runner.launchCommand();
-                appendLog("[*] planting wr_timerfd detached from Shizuku\n");
+                // The launch goes through Shell, so the adb port can plant a run
+                // on a boot where Shizuku was never started.
+                String transport = Shell.adb() ? "the adb shell" : "Shizuku";
+                appendLog("[*] planting wr_timerfd detached from " + transport + "\n");
                 record = RunStore.begin(this, current.build, current.verified, current.rev,
                         current.custom);
                 RunStore.markPlanted(this, current.build);
                 planted = true;
                 RunService.update("Planting wr_timerfd");
-                Process launcher = ShizukuBridge.exec(
-                        new String[]{"/system/bin/sh", "-c", launch},
-                        env, PayloadStore.REMOTE_DIR);
-                pump(launcher.getInputStream(), "launch");
-                pump(launcher.getErrorStream(), "launch-err");
-                long launchDeadline = System.currentTimeMillis() + 10000;
-                while (launcher.isAlive() && System.currentTimeMillis() < launchDeadline) {
-                    Thread.sleep(100);
+                Shell.Result launched = Shell.capture(Runner.exportedLaunchCommand(),
+                        20000L, PayloadStore.REMOTE_DIR, null);
+                if (Shell.isError(launched.out)) {
+                    appendLog("[-] no shell to launch from: " + launched.out.trim() + "\n");
+                    // Nothing started, so this boot is still free to try again.
+                    RunStore.unplant(this);
+                    outcome = "no shell";
+                    return;
                 }
-                if (launcher.isAlive()) {
+                String launchOut = launched.out.trim();
+                if (!launchOut.isEmpty()) {
+                    appendLog("[i] launcher: " + launchOut + "\n");
+                }
+                if (launched.timedOut) {
                     appendLog("[!] launcher did not exit\n");
                 }
 
@@ -1281,7 +1309,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 }
                 if (pid.isEmpty()) {
                     appendLog(unknown
-                            ? "[-] cannot see wr_timerfd; Shizuku is unavailable\n"
+                            ? "[-] cannot see wr_timerfd; no shell answers\n"
                             : "[-] wr_timerfd did not start\n");
                     outcome = "did not start";
                     RunService.update("wr_timerfd did not start");
@@ -1296,15 +1324,19 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 appendLog("[i] pid " + pid + " oom_score_adj " + readAdj(pid) + "\n");
                 appendLog("[i] detached: own session, stdout in " + RUN_LOG + "\n");
 
-                try {
-                    tail = ShizukuBridge.exec(new String[]{"/system/bin/sh", "-c",
-                                    "trap '' 1 13; exec tail -n +1 -f " + quote(RUN_LOG)},
-                            null, PayloadStore.REMOTE_DIR);
-                    tailProcess = tail;
-                    pump(tail.getInputStream(), "out");
-                    pump(tail.getErrorStream(), "err");
-                } catch (Throwable t) {
-                    appendLog("[!] live log unavailable: " + message(t) + "\n");
+                // The live tail is a Shizuku-only nicety: the supervisor below
+                // rereads the log anyway, and an adb shell would just block here.
+                if (ShizukuBridge.isRunning()) {
+                    try {
+                        tail = ShizukuBridge.exec(new String[]{"/system/bin/sh", "-c",
+                                        "trap '' 1 13; exec tail -n +1 -f " + quote(RUN_LOG)},
+                                null, PayloadStore.REMOTE_DIR);
+                        tailProcess = tail;
+                        pump(tail.getInputStream(), "out");
+                        pump(tail.getErrorStream(), "err");
+                    } catch (Throwable t) {
+                        appendLog("[!] live log unavailable: " + message(t) + "\n");
+                    }
                 }
 
                 long runStartedAt = System.currentTimeMillis();

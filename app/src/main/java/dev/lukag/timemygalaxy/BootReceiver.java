@@ -20,6 +20,10 @@ public class BootReceiver extends BroadcastReceiver {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(action)) {
             return;
         }
+        // Both are needed before anything runs: the store stages the payload and
+        // the bridge is the transport an automatic run has without Shizuku.
+        AdbBridge.init(context);
+        PayloadStore.init(context);
         AutoRoot.onBoot(context.getApplicationContext());
     }
 }
