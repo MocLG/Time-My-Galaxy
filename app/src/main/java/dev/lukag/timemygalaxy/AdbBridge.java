@@ -19,12 +19,15 @@ final class AdbBridge {
     private static final String HOST = "127.0.0.1";
     private static final String PREFS = "adb-transport";
     private static final String PREF_ENABLED = "enabled";
+    private static final String PREF_SETUP_DONE = "setup-done";
     private static final long PING_TTL_MS = 5000L;
+    private static final long FAIL_BACKOFF_MS = 60_000L;
 
     private static volatile Context app;
     private static volatile AdbKey key;
     private static volatile long pingedAt;
     private static volatile boolean pingOk;
+    private static volatile long failedAt;
 
     private AdbBridge() {
     }
@@ -52,6 +55,31 @@ final class AdbBridge {
     static void setEnabled(Context context, boolean value) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putBoolean(PREF_ENABLED, value).apply();
+        invalidate();
+    }
+
+    /** True once this install has written the port and its key at least once. */
+    static boolean setupDone(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(PREF_SETUP_DONE, false);
+    }
+
+    static void setSetupDone(Context context, boolean value) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(PREF_SETUP_DONE, value).apply();
+    }
+
+    /**
+     * A failed handshake is not retried on every command: without this, a port
+     * that answers but does not trust this key costs a timeout per command and
+     * floods the log with fallbacks.
+     */
+    static boolean backedOff() {
+        return System.currentTimeMillis() - failedAt < FAIL_BACKOFF_MS;
+    }
+
+    static void noteFailure() {
+        failedAt = System.currentTimeMillis();
         invalidate();
     }
 
@@ -120,7 +148,7 @@ final class AdbBridge {
         try (AdbClient client = AdbClient.connect(HOST, PORT, key(context), 1500)) {
             return client.exec(command, timeoutMs);
         } catch (IOException e) {
-            invalidate();
+            noteFailure();
             throw e;
         }
     }
@@ -131,11 +159,14 @@ final class AdbBridge {
             return false;
         }
         try (AdbClient client = AdbClient.connect(HOST, PORT, key(context), timeoutMs)) {
+            // A handshake is the strongest proof there is that the port is ours.
+            pingOk = true;
+            pingedAt = System.currentTimeMillis();
             return true;
         } catch (Throwable t) {
+            pingOk = false;
+            pingedAt = System.currentTimeMillis();
             return false;
-        } finally {
-            invalidate();
         }
     }
 
@@ -164,11 +195,12 @@ final class AdbBridge {
     }
 
     /**
-     * adbd parented the shell that would run this, so stopping it from the
-     * foreground takes the command down with it and adbd never comes back.
-     * Detached, with a delay, it outlives the connection.
+     * adbd parents the shell that would run `stop adbd`, so it takes that shell
+     * down before `start adbd` can run: the daemon never comes back and the key
+     * is never re-read. `ctl.restart` asks init to do it instead, which does not
+     * depend on this shell surviving.
      */
     static String restartScript() {
-        return "(sleep 1; stop adbd; start adbd) </dev/null >/dev/null 2>&1 &";
+        return "setprop ctl.restart adbd";
     }
 }

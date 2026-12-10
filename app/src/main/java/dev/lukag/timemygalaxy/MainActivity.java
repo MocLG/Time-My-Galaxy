@@ -1856,7 +1856,12 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
      * anything.
      */
     private void enableAdbTransport() {
-        if (AdbBridge.listening()) {
+        // A listener is not proof that this transport is set up: Shizuku or a
+        // manual `adb tcpip` can hold the same port while our key is missing and
+        // the persist property is unset. It takes this install having written
+        // the port once, plus a handshake with our own key now.
+        if (AdbBridge.setupDone(this) && AdbBridge.probe(this, 2000)) {
+            appendLog("[i] adb transport: already set up\n");
             return;
         }
         try {
@@ -1878,6 +1883,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 up = AdbBridge.probe(this, 2000);
             }
             if (up) {
+                AdbBridge.setSetupDone(this, true);
                 appendLog("[+] adb shell on 127.0.0.1:" + AdbBridge.PORT
                         + "; it stays up across reboots\n");
             } else {

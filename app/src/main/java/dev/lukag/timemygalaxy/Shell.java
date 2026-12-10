@@ -27,21 +27,30 @@ final class Shell {
         }
     }
 
+    /** One line per app process, not one per command. */
+    private static volatile boolean adbFallbackLogged;
+
     private Shell() {
     }
 
     static Result capture(String command, long timeoutMs, String dir, Log log) {
         // The local adb shell gives the same uid 2000 without Shizuku, and it is
         // the only transport that still works on a boot nobody unlocked.
-        if (AdbBridge.listening()) {
+        if (!AdbBridge.backedOff() && AdbBridge.listening()) {
             try {
                 String wrapped = dir == null || dir.isEmpty() ? command
                         : "cd " + ShizukuBridge.shellQuote(dir) + " 2>/dev/null; " + command;
-                return new Result(AdbBridge.exec(wrapped, timeoutMs), false);
+                Result result = new Result(AdbBridge.exec(wrapped, timeoutMs), false);
+                adbFallbackLogged = false;
+                return result;
             } catch (Throwable t) {
-                if (log != null) {
-                    log.line("[!] adb shell failed: " + message(t)
-                            + "; falling back to Shizuku");
+                AdbBridge.noteFailure();
+                // Once per process: a broken port would otherwise print this on
+                // every single command and bury the run log.
+                if (log != null && !adbFallbackLogged) {
+                    adbFallbackLogged = true;
+                    log.line("[i] adb shell is not usable yet (" + message(t)
+                            + "); using Shizuku until it is");
                 }
             }
         }
