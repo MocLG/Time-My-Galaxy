@@ -104,120 +104,68 @@ adb shell. The log names the transport it actually uses.
 One plant per boot. Run is disabled until a real reboot. A soft reboot does not
 clear the ledger.
 
-**Copy log** copies the current log.
+**Copy log** copies the current log. **Root command** runs `su -c <command>`
+and shows its output; **Run checks** repeats the root checks at any time and
+never gates a run. **Restart SystemUI** (root) reloads the interface.
+**Soft reboot** runs `ksud soft-reboot`: the kernel stays up and root stays
+loaded.
 
-**Root command** runs `su -c <command>` and shows output on Tools and in the
-log. **Run checks** repeats the checks at any time. They are informational and
-never gate a run.
+**Export diagnostics** writes every `/data/local/tmp/wr` log and the session
+log to one uncapped file and opens the share sheet, without needing root.
 
-**Restart SystemUI** reloads the interface and needs uid 0.
+**Repair manager** pins the hash-checked manager for the selected provider
+without touching `/data/adb`; switching provider swaps managers on the next
+run.
 
-**Soft reboot** runs `ksud soft-reboot`, the same path as KernelSU Manager. The
-kernel is not rebooted and root stays loaded.
+**Authorize download mode** sets the DMC byte the bootloader reads before it
+accepts Odin, for firmware whose Download Mode shows the D2 screen while a lock
+is set. Power off and go straight to Download Mode afterwards, and authorize
+again before each attempt. It needs root, changes only that byte, and is an
+undocumented Samsung interface: it may not work everywhere and does not unlock
+the bootloader.
 
-**Export diagnostics** writes every `/data/local/tmp/wr` log plus the session
-log to one uncapped text file and opens the share sheet. It works without root
-and adds root-only files when `su` is available.
+**KernelSU-Next** on Tools selects the provider: it decides which `ksud` is
+staged, the late-load arguments, and which manager is pinned. It is offered only
+when the bundle carries `ksud-next`.
 
-**Repair manager** pins the manager for the selected provider, either KernelSU
-3.2.5 or KernelSU-Next 3.4.2, from a hash-checked APK and leaves `/data/adb`
-alone. The pin also runs before an exploit but never blocks it. Switching
-provider changes which manager the next run installs, and that run removes the
-other one.
+**Load custom zip** runs a bundle you supply, once. It holds `wr_timerfd`,
+`wr_exec`, one of `ksud` / `ksud-next`, optionally `profile.json` and `tmg.json`
+(`{"build": "...", "flavor": "kernelsu" | "kernelsu-next"}`), is checked for
+structure and hashes, and is deleted after the run.
 
-**Authorize download mode** sets the DMC authorization byte that the bootloader
-reads before it accepts Odin. It helps on firmware where Download Mode answers
-with the D2 screen while a screen lock is set. When it succeeds, power the phone
-off and go straight to Download Mode, because Android restores the original bytes
-while it starts. Authorize again before each attempt. The write needs root
-and goes through the vendor's own vaultkeeper service, and only that one byte
-changes. This is an undocumented Samsung interface: it may not work on every
-firmware, and it does not unlock the bootloader.
+**Supported builds** lists the signed index, marks verified, untested and
+current builds, and falls back to the running build offline; tap a row to copy
+its id.
 
-**KernelSU-Next** on Tools selects the provider. The choice decides which
-`ksud` is staged, which late-load arguments the helper passes, and which
-manager is pinned. The switch is available only when the bundle for the
-running build carries `ksud-next`.
-
-**Load custom zip** runs a bundle you supply instead of the downloaded one, for
-one plant. The zip may contain `wr_timerfd`, `wr_exec`, one of `ksud` /
-`ksud-next`, an optional `profile.json`, and optionally `tmg.json` (`{"build":
-"...", "flavor": "kernelsu" | "kernelsu-next"}`). It is staged like a normal
-payload, checked for structure and file hashes, and deleted after the run.
-
-**Supported builds** lists the signed index, marks verified or untested builds
-and the current build, and falls back to the running build offline. Tap a row
-to copy its build id.
-
-**Dark mode** and the update check are on Tools. The check runs when the app
-opens, at most every 12 hours and only while online, and installs a newer
-release through root or the app's own shell without an app dialog. The header links the
-version, commit, and any newer release.
+**Dark mode** and the update check are on Tools. The check runs at most every
+12 hours while online and installs a newer release through root or the app's
+shell without a dialog.
 
 ### Root behaviour
 
 Four switches on Tools decide what a run does beyond planting:
 
-- **Disable modules** marks every installed module disabled, from the helper
-  before `late-load` and again from the ksu domain afterwards, so a module that
-  crashes the kernel comes back disarmed. The marker is the `disable` file
-  KernelSU skips in `/data/adb/modules/<id>/`. On DEFEX builds the kernel
-  context cannot create a file inside `/data/adb`, so the empty file is made on
-  the same filesystem and renamed into the module directory, which moves the
-  inode without writing data; a direct create stays as the fallback. A soft
-  reboot reloads modules, so the markers take effect after one.
-- **Soft reboot after root** runs `ksud soft-reboot` about 8 s after the helper
-  reports `done`, so the app can record the run first. It uses the same ksud
-  order as the Soft reboot button: the ksud staged for this run, then
-  `/data/adb/ksud`. Its output goes to `wr_load.log`, so a refusal is visible.
-- **Auto root after reboot** runs the exploit again after a real reboot. It
-  never fires after a soft reboot, and it turns itself off when a boot arrives
-  with a run still pending, so an interrupted boot cannot bootloop the phone.
-  It plants over the adb shell, so it does not need Shizuku to be started once
-  the reboot is done. The run is anchored by a foreground service, and the
-  notification has a five-step progress bar with the stage as its title and the
-  latest run line under it, so a quiet stretch is visible as slow rather than
-  dead; its channel is `IMPORTANCE_DEFAULT` so the start is announced once,
-  because a silent notification posted during boot was only noticed after the
-  run was over. The last line is then posted as an ordinary notification,
-  because the foreground one goes away with the service. Where Android refuses
-  the `dataSync` type from a boot receiver it is started as `specialUse`
-  instead. Root is confirmed with
-  `su -c id`, polled for up to 90 s after `done`, because a shell that is still
-  settling after boot is not a failed run: if it never answers, the run is
-  recorded as unverified and the switch stays on, since the plant already
-  happened and that boot is spent either way.
-- **Force the DirtyFrag fallback** makes Run use the fallback before payload
-  resolution, so a verified or untested payload is skipped. It is greyed out on
-  6.1 kernels, where DirtyFrag does not work at all.
+- **Disable modules** writes the `disable` file KernelSU skips into every
+  module before `late-load`, from the ksu domain too; a soft reboot applies it.
+- **Soft reboot after root** runs `ksud soft-reboot` 8 s after `done`, so the
+  run is recorded first.
+- **Auto root after reboot** reruns the exploit after a real reboot, never a
+  soft one, and switches off rather than loop when a boot finds a run still
+  pending. The notification follows the stages, and `su -c id` is polled for
+  90 s; a miss leaves the switch on and the run marked unverified.
+- **Force the DirtyFrag fallback** makes Run take the fallback before payload
+  resolution. It is greyed out on 6.1 kernels, where DirtyFrag does not work.
 
 ### Adb shell
 
-After the first successful run the app turns adbd into a listener on port 2071,
-appends its own key to `/data/misc/adb/adb_keys`, and restarts adbd detached,
-because adbd parents the shell that would otherwise stop it. From then on every
-root command goes over that shell and Shizuku is only the fallback. The port is
-`persist.adb.tcp.port`, so it survives reboots.
+After the first successful run the app makes adbd listen on port 2071 with its
+own key in `/data/misc/adb/adb_keys`; `persist.adb.tcp.port` keeps it across
+reboots. Staging, planting, the live log and every root command use that shell,
+with Shizuku only as the fallback. Tapping the transport chip re-probes the
+port.
 
-The adb shell carries the whole run, not just the tools: the payload is staged
-and planted over it. The app cannot write `/data/local/tmp` itself, so it copies
-each staged file to its external files directory first, which uid 2000 can read,
-and the shell copies it the rest of the way. That is one plain `cp` per file
-instead of a byte pipe, so a boot with no Shizuku can plant normally, and the
-byte digests are still verified after each copy.
-
-Tapping the transport chip re-probes the port. It reports the adb shell when it
-answers and only asks for Shizuku when nothing does.
-
-The payload log is read over the adb shell as well: the app has no long-lived
-stream there, so it rereads `run.log` once a second and appends only the new
-part. A run without Shizuku is therefore just as readable while it happens as
-one over Shizuku.
-
-Progress and results arrive as a notification, so the app asks for the
-notification permission on first open. A shell can grant it with no dialog
-(`pm grant`), which is what auto root uses at boot, where there is no UI; the
-permission prompt is the fallback when no shell answers.
+Progress and results arrive as notifications, so the app asks for the
+permission on first open; a shell grants it at boot with `pm grant`.
 
 ## Process lifetime
 
