@@ -218,21 +218,7 @@ with `adb shell getprop ro.build.version.incremental`.
 When a firmware has no payload and the kernel is not 6.1, the app offers the
 DirtyFrag path (CVE-2026-43284) instead; **Force the DirtyFrag fallback** on
 Tools makes that path win even when a payload is available, and does not apply
-on 6.1, where the chain does not work. It is the mitschud/DirtyFrag chain
-(itself derived from diabl0w/DFRoot), ported as a second root path: it writes
-through the IpSec page cache into a system library, loads its own
-`dfroot-<kmi>.ko`, and hands the manager's `libksud.so` to the kernel. Before it
-runs, the fallback pins [diabl0w's KernelSU](https://github.com/diabl0w/KernelSU/releases)
-(`KernelSU_samsung-v2.2_32687-release.apk`, `me.weishu.kernelsu`, versionCode
-32687), which is the manager that project requires on Samsung. It shares its
-package id with stock KernelSU, so the two replace each other: the fallback
-installs this manager, and the next normal run pins the payload's own manager
-again, because the kernel module comes from the payload's `ksud` and the
-manager is the half that has to speak to it. It shares
-this app's module and soft-reboot switches, needs the manager installed, and is
-GPL-2.0-only like the rest of the project. The two kernel modules under
-`app/src/main/jni/ko/` come from that project and must be rebuilt from its
-`lkm/dfroot.c` when that file changes.
+on 6.1, where the chain does not work.
 
 ## Warning
 
