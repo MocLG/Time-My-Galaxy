@@ -543,6 +543,11 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         AdbBridge.refreshAsync();
         String blocked = RunStore.blockReason(this);
         boolean hasPayload = target != null && target.dir != null;
+        // No payload is not the same as no run: off 6.1 the DirtyFrag fallback
+        // covers a firmware without one, so the button has to open that path
+        // instead of staying grey. A shell is still required for the manager
+        // pin, exactly as the payload paths need one.
+        boolean dirtyFragOnly = !hasPayload && DfRoot.eligible(this);
 
         if (shizukuChip != null) {
             shizukuChip.setText(adb ? "● adb shell ·" + AdbBridge.PORT
@@ -585,8 +590,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             }
         }
         if (runButton != null) {
-            runButton.setEnabled(!busy.get() && (granted || adb) && hasPayload
-                    && blocked == null);
+            runButton.setEnabled(!busy.get() && (granted || adb)
+                    && (hasPayload || dirtyFragOnly) && blocked == null);
         }
         if (copyButton != null) {
             copyButton.setEnabled(logBuffer.length() > 0);
