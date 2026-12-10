@@ -31,6 +31,20 @@ final class Shell {
     }
 
     static Result capture(String command, long timeoutMs, String dir, Log log) {
+        // The local adb shell gives the same uid 2000 without Shizuku, and it is
+        // the only transport that still works on a boot nobody unlocked.
+        if (AdbBridge.listening()) {
+            try {
+                String wrapped = dir == null || dir.isEmpty() ? command
+                        : "cd " + ShizukuBridge.shellQuote(dir) + " 2>/dev/null; " + command;
+                return new Result(AdbBridge.exec(wrapped, timeoutMs), false);
+            } catch (Throwable t) {
+                if (log != null) {
+                    log.line("[!] adb shell failed: " + message(t)
+                            + "; falling back to Shizuku");
+                }
+            }
+        }
         Process process = null;
         StringBuilder out = new StringBuilder();
         try {

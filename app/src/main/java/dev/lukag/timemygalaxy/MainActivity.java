@@ -172,6 +172,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         ansiDefaultColor = darkTheme ? 0xFFF2F2F2 : 0xFF111111;
         setTheme(darkTheme ? R.style.Theme_TMG_Dark : R.style.Theme_TMG);
         super.onCreate(savedInstanceState);
+        AdbBridge.init(this);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_main);
 
@@ -452,16 +453,24 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         rebuildHistory();
     }
 
+    /** A shell exists when either transport answers; adb needs no Shizuku. */
+    private boolean shellReady() {
+        return AdbBridge.listening()
+                || (ShizukuBridge.isRunning() && ShizukuBridge.isGranted());
+    }
+
     private void refreshStatus() {
         boolean running = ShizukuBridge.isRunning();
         boolean granted = running && ShizukuBridge.isGranted();
+        boolean adb = AdbBridge.listening();
         String blocked = RunStore.blockReason(this);
         boolean hasPayload = target != null && target.dir != null;
 
         if (shizukuChip != null) {
-            shizukuChip.setText("● " + (running
-                    ? (granted ? "Shizuku ready" : "Shizuku permission")
-                    : "Shizuku off"));
+            shizukuChip.setText(adb ? "● adb shell ·" + AdbBridge.PORT
+                    : "● " + (running
+                            ? (granted ? "Shizuku ready" : "Shizuku permission")
+                            : "Shizuku off"));
         }
         if (buildChip != null) {
             buildChip.setText(hasPayload
@@ -498,7 +507,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             }
         }
         if (runButton != null) {
-            runButton.setEnabled(!busy.get() && granted && hasPayload && blocked == null);
+            runButton.setEnabled(!busy.get() && (granted || adb) && hasPayload
+                    && blocked == null);
         }
         if (copyButton != null) {
             copyButton.setEnabled(logBuffer.length() > 0);
@@ -507,11 +517,11 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 diagnosticsButton, updateButton, repoButton, autoUpdateSwitch,
                 modulesSwitch, autoSoftRebootSwitch);
         if (commandButton != null) {
-            commandButton.setEnabled(!busy.get() && granted);
-            checkButton.setEnabled(!busy.get() && granted);
+            commandButton.setEnabled(!busy.get() && (granted || adb));
+            checkButton.setEnabled(!busy.get() && (granted || adb));
         }
         if (downloadButton != null) {
-            downloadButton.setEnabled(!busy.get() && granted);
+            downloadButton.setEnabled(!busy.get() && (granted || adb));
         }
         if (darkSwitch != null) {
             darkSwitch.setEnabled(!busy.get());
@@ -575,7 +585,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (busy.get()) {
             return;
         }
-        if (!ShizukuBridge.isRunning() || !ShizukuBridge.isGranted()) {
+        if (!shellReady()) {
             requestShizuku();
             return;
         }
@@ -1089,7 +1099,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (busy.get()) {
             return;
         }
-        if (!ShizukuBridge.isRunning() || !ShizukuBridge.isGranted()) {
+        if (!shellReady()) {
             requestShizuku();
             return;
         }
@@ -1317,6 +1327,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                         ksuReady = true;
                         appendLog("[+] KernelSU root is live\n");
                         hardenParkedProcess();
+                        enableAdbTransport();
                     } else {
                         appendLog("[!] helper finished but su did not return uid=0\n");
                     }
@@ -1402,7 +1413,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (busy.get()) {
             return;
         }
-        if (!ShizukuBridge.isRunning() || !ShizukuBridge.isGranted()) {
+        if (!shellReady()) {
             requestShizuku();
             return;
         }
@@ -1433,7 +1444,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (busy.get()) {
             return;
         }
-        if (!ShizukuBridge.isRunning() || !ShizukuBridge.isGranted()) {
+        if (!shellReady()) {
             requestShizuku();
             return;
         }
@@ -1460,7 +1471,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (busy.get()) {
             return;
         }
-        if (!ShizukuBridge.isRunning() || !ShizukuBridge.isGranted()) {
+        if (!shellReady()) {
             requestShizuku();
             return;
         }
@@ -1525,7 +1536,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (busy.get()) {
             return;
         }
-        if (!ShizukuBridge.isRunning() || !ShizukuBridge.isGranted()) {
+        if (!shellReady()) {
             requestShizuku();
             return;
         }
@@ -1629,6 +1640,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 .append(BuildConfig.VERSION_CODE).append(")\n");
         out.append("commit ").append(BuildConfig.GIT_COMMIT).append('\n');
         out.append(BuildInfo.from(target).describe()).append('\n');
+        out.append("transport ").append(AdbBridge.listening()
+                ? "adb shell 127.0.0.1:" + AdbBridge.PORT
+                : "shizuku").append('\n');
         out.append("shizuku ").append(ShizukuBridge.isRunning()
                 ? (ShizukuBridge.isGranted() ? "granted" : "running, no permission") : "off")
                 .append('\n');
@@ -1683,7 +1697,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (busy.get()) {
             return;
         }
-        if (!ShizukuBridge.isRunning() || !ShizukuBridge.isGranted()) {
+        if (!shellReady()) {
             requestShizuku();
             return;
         }
@@ -1787,6 +1801,35 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (ime != null && commandInput != null) {
             ime.hideSoftInputFromWindow(commandInput.getWindowToken(), 0);
         }
+    }
+
+    /**
+     * Turns this boot's root into a shell that outlives Shizuku: adbd listens
+     * on PORT, this app's key is in adb_keys, and both properties persist, so
+     * the next boot can reach a shell before any app has asked the user for
+     * anything.
+     */
+    private void enableAdbTransport() {
+        if (AdbBridge.listening()) {
+            return;
+        }
+        try {
+            AdbKey key = AdbBridge.key(this);
+            String script = AdbBridge.enableScript(key);
+            String out = captureShell("su -c " + quote(script), 30_000L).trim();
+            appendLog("[i] adb transport: "
+                    + (out.isEmpty() ? "no output" : out.replace('\n', ' ')) + "\n");
+            AdbBridge.invalidate();
+            if (AdbBridge.probe(this, 3000)) {
+                appendLog("[+] adb shell on 127.0.0.1:" + AdbBridge.PORT
+                        + "; it stays up across reboots\n");
+            } else {
+                appendLog("[!] adb shell did not answer yet; Shizuku stays in use\n");
+            }
+        } catch (Throwable t) {
+            appendLog("[!] adb transport failed: " + message(t) + "\n");
+        }
+        ui.post(this::refreshStatus);
     }
 
     /**
