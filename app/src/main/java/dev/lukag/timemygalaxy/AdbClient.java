@@ -34,6 +34,8 @@ final class AdbClient implements Closeable {
     private final Socket socket;
     private final DataInputStream in;
     private final OutputStream out;
+    private final byte[] header = new byte[24];
+    private int headerLen;
     private int nextLocal = 1;
 
     private AdbClient(Socket socket) throws IOException {
@@ -143,9 +145,21 @@ final class AdbClient implements Closeable {
         out.flush();
     }
 
+    /**
+     * Reads one packet, never dropping bytes it already consumed: a socket
+     * timeout in the middle of a header would otherwise leave the stream
+     * misaligned, and every later packet would fail its magic check. adbd
+     * stays silent while a command runs, so the timeout does fire.
+     */
     private Packet read() throws IOException {
-        byte[] header = new byte[24];
-        in.readFully(header);
+        while (headerLen < header.length) {
+            int n = in.read(header, headerLen, header.length - headerLen);
+            if (n < 0) {
+                throw new IOException("adb: connection closed");
+            }
+            headerLen += n;
+        }
+        headerLen = 0;
         ByteBuffer buffer = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
         Packet packet = new Packet();
         packet.command = buffer.getInt();
@@ -161,7 +175,14 @@ final class AdbClient implements Closeable {
             throw new IOException("adb: bad payload length " + length);
         }
         packet.data = new byte[length];
-        in.readFully(packet.data);
+        int got = 0;
+        while (got < length) {
+            int n = in.read(packet.data, got, length - got);
+            if (n < 0) {
+                throw new IOException("adb: connection closed");
+            }
+            got += n;
+        }
         return packet;
     }
 
