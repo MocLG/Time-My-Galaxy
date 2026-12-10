@@ -60,6 +60,38 @@ final class AdbBridge {
         pingOk = false;
     }
 
+    /**
+     * The last probe, for callers on the UI thread. A socket connect is a
+     * 400 ms block when the port is filtered, which is not something a draw
+     * should ever wait on.
+     */
+    static boolean lastKnown() {
+        return pingOk && System.currentTimeMillis() - pingedAt < PING_TTL_MS * 4;
+    }
+
+    /** Refreshes the cached probe on a background thread, at most once per TTL. */
+    static void refreshAsync() {
+        long now = System.currentTimeMillis();
+        if (now - pingedAt < PING_TTL_MS) {
+            return;
+        }
+        pingedAt = now;
+        Thread thread = new Thread(AdbBridge::probePort, "adb-ping");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static void probePort() {
+        boolean ok = false;
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(HOST, PORT), 400);
+            ok = true;
+        } catch (IOException ignored) {
+        }
+        pingOk = ok;
+        pingedAt = System.currentTimeMillis();
+    }
+
     /** True when a listener answers on the port; cached so command bursts stay cheap. */
     static boolean listening() {
         long now = System.currentTimeMillis();
@@ -108,25 +140,35 @@ final class AdbBridge {
     }
 
     /**
-     * The command root runs: make the port persist across reboots, append this
-     * app's key to the list adbd trusts, and restart adbd so it picks both up.
-     * Nothing here needs the pairing dialog, which is the point.
+     * The command root runs: make the port persist across reboots and append
+     * this app's key to the list adbd trusts. Nothing here needs the pairing
+     * dialog, which is the point.
+     *
+     * The key line is inserted raw. It is base64 plus a plain comment, so no
+     * word splitting or globbing applies, and quoting it would collide with the
+     * single quotes the whole script is wrapped in for su -c.
      */
     static String enableScript(AdbKey key) {
         String line = key.publicLine();
-        String quoted = ShizukuBridge.shellQuote(line);
         return "setprop persist.adb.tcp.port " + PORT
                 + "; setprop service.adb.tcp.port " + PORT
                 + "; K=/data/misc/adb/adb_keys"
                 + "; mkdir -p /data/misc/adb"
                 + "; touch $K"
-                + "; grep -qxF " + quoted + " $K 2>/dev/null || echo " + quoted + " >> $K"
+                + "; grep -qxF " + line + " $K 2>/dev/null || echo " + line + " >> $K"
                 + "; chown system:shell $K 2>/dev/null"
                 + "; chmod 0640 $K 2>/dev/null"
                 + "; restorecon $K 2>/dev/null"
-                + "; stop adbd >/dev/null 2>&1"
-                + "; start adbd >/dev/null 2>&1"
                 + "; echo port=$(getprop service.adb.tcp.port) persist=$(getprop persist.adb.tcp.port)"
                 + " keys=$(wc -l < $K 2>/dev/null)";
+    }
+
+    /**
+     * adbd parented the shell that would run this, so stopping it from the
+     * foreground takes the command down with it and adbd never comes back.
+     * Detached, with a delay, it outlives the connection.
+     */
+    static String restartScript() {
+        return "(sleep 1; stop adbd; start adbd) </dev/null >/dev/null 2>&1 &";
     }
 }

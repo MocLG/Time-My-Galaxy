@@ -187,6 +187,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         setTheme(darkTheme ? R.style.Theme_TMG_Dark : R.style.Theme_TMG);
         super.onCreate(savedInstanceState);
         AdbBridge.init(this);
+        AdbBridge.refreshAsync();
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_main);
 
@@ -473,16 +474,24 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         rebuildHistory();
     }
 
-    /** A shell exists when either transport answers; adb needs no Shizuku. */
+    /**
+     * A shell exists when either transport answers; adb needs no Shizuku. The
+     * port is only probed for real off the UI thread, because a filtered port
+     * costs a 400 ms connect that no draw should wait on.
+     */
     private boolean shellReady() {
-        return AdbBridge.listening()
-                || (ShizukuBridge.isRunning() && ShizukuBridge.isGranted());
+        boolean adb = Looper.myLooper() == Looper.getMainLooper()
+                ? AdbBridge.lastKnown() : AdbBridge.listening();
+        return adb || (ShizukuBridge.isRunning() && ShizukuBridge.isGranted());
     }
 
     private void refreshStatus() {
         boolean running = ShizukuBridge.isRunning();
         boolean granted = running && ShizukuBridge.isGranted();
-        boolean adb = AdbBridge.listening();
+        // Never probe the port on this thread; the cached answer drives the UI
+        // and a background probe keeps it fresh.
+        boolean adb = AdbBridge.lastKnown();
+        AdbBridge.refreshAsync();
         String blocked = RunStore.blockReason(this);
         boolean hasPayload = target != null && target.dir != null;
 
@@ -1119,6 +1128,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (busy.get()) {
             return;
         }
+        AdbBridge.refreshAsync();
         if (!shellReady()) {
             requestShizuku();
             return;
@@ -1830,8 +1840,19 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             String out = captureShell("su -c " + quote(script), 30_000L).trim();
             appendLog("[i] adb transport: "
                     + (out.isEmpty() ? "no output" : out.replace('\n', ' ')) + "\n");
+            captureShell("su -c " + quote(AdbBridge.restartScript()), 10_000L);
             AdbBridge.invalidate();
-            if (AdbBridge.probe(this, 3000)) {
+            boolean up = false;
+            for (int i = 0; i < 6 && !up; i++) {
+                try {
+                    Thread.sleep(700);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+                up = AdbBridge.probe(this, 2000);
+            }
+            if (up) {
                 appendLog("[+] adb shell on 127.0.0.1:" + AdbBridge.PORT
                         + "; it stays up across reboots\n");
             } else {

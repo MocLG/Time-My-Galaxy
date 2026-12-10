@@ -142,7 +142,11 @@ final class DfRoot {
      */
     private static void stage(Context context, android.content.pm.ApplicationInfo manager,
             Log log) throws Exception {
+        // Everything here has to sit beside the prefs the helper reads: bootstrap
+        // execs /data/user_de/0/<pkg>/ksud, so staging into the credential-protected
+        // /data/user/0/<pkg>/ would leave it looking at a path that never exists.
         Context de = context.createDeviceProtectedStorageContext();
+        File home = de.getFilesDir().getParentFile();
         SharedPreferences.Editor edit = de.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putString("su_manager", manager.packageName)
@@ -151,10 +155,9 @@ final class DfRoot {
         if (!edit.commit()) {
             log.line("[!] cannot write " + PREFS_NAME + ".xml for the helper\n");
         }
-        copy(new File(manager.nativeLibraryDir, "libksud.so"),
-                new File(context.getFilesDir().getParentFile(), "ksud"));
+        copy(new File(manager.nativeLibraryDir, "libksud.so"), new File(home, "ksud"));
         copy(new File(context.getApplicationInfo().nativeLibraryDir, "libbootstrap.so"),
-                new File(context.getFilesDir().getParentFile(), "bootstrap"));
+                new File(home, "bootstrap"));
     }
 
     private static void copy(File source, File target) throws Exception {

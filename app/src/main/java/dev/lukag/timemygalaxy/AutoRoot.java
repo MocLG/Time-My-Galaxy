@@ -53,6 +53,14 @@ final class AutoRoot {
             return;
         }
         SharedPreferences prefs = prefs(context);
+        // The ledger is keyed on the kernel boot id, so a non-null reason means
+        // this is still the same kernel boot: a soft reboot, where root is still
+        // loaded and the pending marker was simply cut off mid-run. That is not
+        // the panic shape, so it must not disable the feature.
+        if (RunStore.blockReason(context) != null) {
+            prefs.edit().putBoolean(PREF_PENDING, false).apply();
+            return;
+        }
         if (prefs.getBoolean(PREF_PENDING, false)) {
             int failures = prefs.getInt(PREF_FAILURES, 0) + 1;
             prefs.edit()
@@ -154,6 +162,23 @@ final class AutoRoot {
                 sleep();
             }
             if (finished) {
+                // "done" is the helper's word, not proof of root: su has to
+                // answer before this counts as a restored session.
+                boolean rooted = false;
+                for (int i = 0; i < 3 && !rooted; i++) {
+                    rooted = Shell.capture("su -c id", 20_000L, PayloadStore.REMOTE_DIR, log)
+                            .out.contains("uid=0");
+                    if (!rooted) {
+                        sleep();
+                    }
+                }
+                if (!rooted) {
+                    RunStore.finish(context, record, "done, no root",
+                            "helper reported done but su did not return uid=0", false, false);
+                    fail(context, "the run finished but su did not return root");
+                    return;
+                }
+                harden(context, log, pid);
                 RunStore.finish(context, record, "done", "automatic run", true, false);
                 prefs(context).edit().putBoolean(PREF_PENDING, false)
                         .putInt(PREF_FAILURES, 0).apply();
@@ -171,6 +196,23 @@ final class AutoRoot {
         } finally {
             RunService.stop(context);
         }
+    }
+
+    /**
+     * The parked process has to survive until the next reboot, so keep LMKD off
+     * it and stop a killed run from panicking the kernel. Best effort.
+     */
+    private static void harden(Context context, Shell.Log log, String pid) {
+        if (pid != null && pid.matches("\\d+")) {
+            Shell.capture("su -c " + quote("echo -1000 > /proc/" + pid
+                    + "/oom_score_adj"), 15_000L, PayloadStore.REMOTE_DIR, log);
+        }
+        Shell.capture("su -c " + quote("echo 0 > /proc/sys/kernel/panic_on_oops"),
+                15_000L, PayloadStore.REMOTE_DIR, log);
+    }
+
+    private static String quote(String value) {
+        return ShizukuBridge.shellQuote(value);
     }
 
     private static boolean waitForShell(Shell.Log log) {
