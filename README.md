@@ -48,6 +48,10 @@ needs a keystore properties file:
 
 ## Payloads
 
+Every build below has its own timerfd payload. A firmware that is not listed
+has none: on a kernel other than 6.1 the app offers the DirtyFrag fallback
+instead (see [Fallback root](#fallback-root)).
+
 Supported builds:
 
 - `S731BXXU9CZIF`
