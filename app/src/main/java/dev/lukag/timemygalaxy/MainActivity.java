@@ -1741,12 +1741,19 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
 
     private void exportDiagnostics() {
         final String session = logBuffer.toString();
-        final String header = diagnosticsHeader();
+        // The header describes the transports and probes the adb port, so it is
+        // built on the worker like the export itself: on the UI thread that
+        // probe is a NetworkOnMainThreadException and takes the app down.
+        // Views are read here, on the UI thread, so the header can be built
+        // where it belongs: the worker.
+        final String manager = managerStatus == null ? "?" : managerStatus.getText().toString();
+        final String checks = checksText == null || checksText.getText().length() == 0
+                ? "none" : checksText.getText().toString();
         executor.execute(() -> {
             setBusy(true);
             try {
-                File file = Diagnostics.export(this, header, session, ksuReady,
-                        text -> appendLog(text + "\n"));
+                File file = Diagnostics.export(this, diagnosticsHeader(manager, checks),
+                        session, ksuReady, text -> appendLog(text + "\n"));
                 ui.post(() -> shareFile(file));
             } catch (Throwable t) {
                 appendLog("[-] diagnostics failed: " + message(t) + "\n");
@@ -1756,7 +1763,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         });
     }
 
-    private String diagnosticsHeader() {
+    private String diagnosticsHeader(String manager, String checks) {
         StringBuilder out = new StringBuilder();
         out.append("Time My Galaxy diagnostics\n");
         out.append("generated ").append(RunStore.time(System.currentTimeMillis())).append('\n');
@@ -1764,14 +1771,15 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 .append(BuildConfig.VERSION_CODE).append(")\n");
         out.append("commit ").append(BuildConfig.GIT_COMMIT).append('\n');
         out.append(BuildInfo.from(target).describe()).append('\n');
+        // Called on the worker, so a real probe is allowed here and the file
+        // says which transport was actually answering.
         out.append("transport ").append(AdbBridge.listening()
                 ? "adb shell 127.0.0.1:" + AdbBridge.PORT
                 : "shizuku").append('\n');
         out.append("shizuku ").append(ShizukuBridge.isRunning()
                 ? (ShizukuBridge.isGranted() ? "granted" : "running, no permission") : "off")
                 .append('\n');
-        out.append("manager ").append(managerStatus == null ? "?" : managerStatus.getText())
-                .append('\n');
+        out.append("manager ").append(manager).append('\n');
         Provider provider = activeProvider();
         out.append("provider ").append(provider.label).append(' ')
                 .append(provider.versionName).append('\n');
@@ -1797,8 +1805,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             out.append("none\n");
         }
         out.append("\n== last checks ==\n");
-        out.append(checksText == null || checksText.getText().length() == 0
-                ? "none" : checksText.getText().toString());
+        out.append(checks);
         return out.toString();
     }
 
