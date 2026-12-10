@@ -95,9 +95,11 @@ final class AdbKey {
     }
 
     /**
-     * adb's wire format: a 4-byte length, then modulus_size_words, n0inv, the
-     * modulus least-significant word first, R^2 mod n the same way, and the
-     * public exponent. Built by hand because Java has no way to emit it.
+     * adb's wire format, 524 bytes: the modulus size in 32-bit words (64, not a
+     * byte length), n0inv, the modulus least-significant word first, R^2 mod n
+     * the same way, and the public exponent. Built by hand because Java has no
+     * way to emit it; adbd drops anything it cannot parse and asks the user to
+     * authorize instead, which is how a wrong field here looks on the phone.
      */
     private static byte[] encode(RSAPublicKey pub) {
         BigInteger n = pub.getModulus();
@@ -108,8 +110,7 @@ final class AdbKey {
         for (int i = 0; i < 5; i++) {
             inv *= 2 - n0 * inv;
         }
-        ByteBuffer buffer = ByteBuffer.allocate(4 + STRUCT).order(ByteOrder.LITTLE_ENDIAN);
-        buffer.putInt(STRUCT);
+        ByteBuffer buffer = ByteBuffer.allocate(STRUCT).order(ByteOrder.LITTLE_ENDIAN);
         buffer.putInt(WORDS);
         buffer.putInt(-inv);
         buffer.put(le(n, WORDS * 4));
