@@ -38,6 +38,11 @@ final class Shell {
         return !AdbBridge.backedOff() && AdbBridge.listening();
     }
 
+    /** True when some transport can run a command right now. */
+    static boolean available() {
+        return adb() || ShizukuBridge.isGranted();
+    }
+
     static Result capture(String command, long timeoutMs, String dir, Log log) {
         // The local adb shell gives the same uid 2000 without Shizuku, and it is
         // the only transport that still works on a boot nobody unlocked.

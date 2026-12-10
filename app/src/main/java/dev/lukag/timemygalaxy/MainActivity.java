@@ -795,8 +795,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             appendLog("[i] update " + latest.tag + " waits for this run to finish\n");
             return;
         }
-        if (!ShizukuBridge.isGranted()) {
-            appendLog("[i] update " + latest.tag + " installs when Shizuku is ready\n");
+        if (!Shell.available()) {
+            appendLog("[i] update " + latest.tag + " installs when a shell is ready\n");
             return;
         }
         File apk;
@@ -831,7 +831,6 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         Targets.Target current = target;
         executor.execute(() -> {
             boolean staged = current != null && current.dir != null
-                    && ShizukuBridge.isRunning() && ShizukuBridge.isGranted()
                     && PayloadStore.isStaged(current.dir, current.build, activeProvider());
             ui.post(() -> appendLog(staged
                     ? "[+] payloads already staged in " + PayloadStore.REMOTE_DIR + "\n"

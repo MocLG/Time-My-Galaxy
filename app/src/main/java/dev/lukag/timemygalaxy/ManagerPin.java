@@ -1,9 +1,7 @@
 package dev.lukag.timemygalaxy;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -285,9 +283,7 @@ final class ManagerPin {
                 return true;
             }
             log.line("[*] manager: staging " + staged);
-            try (InputStream in = new FileInputStream(apk)) {
-                ShizukuBridge.writeFile(staged, "644", in);
-            }
+            PayloadStore.copyToDevice(apk, staged, "644");
             String after = remoteDigest(shell, staged);
             if (!provider.apkSha256.equalsIgnoreCase(after)) {
                 log.line("[!] manager: staged apk hash "

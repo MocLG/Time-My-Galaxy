@@ -3,7 +3,6 @@ package dev.lukag.timemygalaxy;
 import android.content.Context;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -101,18 +100,18 @@ final class UpdateInstall {
     }
 
     /**
-     * Installs silently as root, or as the Shizuku shell user. Returns false
-     * when neither can install, so the caller can use the system installer.
+     * Installs silently as root, or as the shell user. Returns false when no
+     * shell answers, so the caller can use the system installer.
      */
     static boolean install(File apk, Log log) {
-        if (!ShizukuBridge.isRunning() || !ShizukuBridge.isGranted()) {
+        if (!Shell.available()) {
             if (log != null) {
-                log.line("[i] Shizuku is not granted; using the system installer");
+                log.line("[i] no shell is available; using the system installer");
             }
             return false;
         }
-        try (InputStream source = new FileInputStream(apk)) {
-            ShizukuBridge.writeFile(REMOTE, "644", source);
+        try {
+            PayloadStore.copyToDevice(apk, REMOTE, "644");
         } catch (Throwable t) {
             if (log != null) {
                 log.line("[!] cannot stage the update: " + t.getMessage());

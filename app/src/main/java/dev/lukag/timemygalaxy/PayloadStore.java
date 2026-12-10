@@ -101,7 +101,7 @@ final class PayloadStore {
             String localDigest = digest(local);
             log.line("[*] staging " + remote + " (" + local.length() + " bytes, "
                     + provider.label + ")");
-            copyToRemote(copyToStage(local, staged), remote, "755");
+            copyToDevice(copyToStage(local, staged), remote, "755");
             String remoteDigest = remoteDigest(remote);
             if (!localDigest.equalsIgnoreCase(remoteDigest)) {
                 throw new IOException("hash mismatch for " + remote
@@ -180,10 +180,15 @@ final class PayloadStore {
         try (OutputStream output = new FileOutputStream(target)) {
             output.write(text.getBytes(StandardCharsets.UTF_8));
         }
-        copyToRemote(target, remote, mode);
+        copyToDevice(target, remote, mode);
     }
 
-    private static void copyToRemote(File source, String remote, String mode) throws Exception {
+    /**
+     * Puts one app-private file where uid 2000 can reach it and lets the shell
+     * move it to its final path. Used for every staged file, including the
+     * manager apk and app updates, so none of them need Shizuku.
+     */
+    static void copyToDevice(File source, String remote, String mode) throws Exception {
         String command = "mkdir -p " + ShizukuBridge.shellQuote(REMOTE_DIR)
                 + " && rm -f " + ShizukuBridge.shellQuote(remote)
                 + " && cp " + ShizukuBridge.shellQuote(source.getAbsolutePath())
