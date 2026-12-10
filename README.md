@@ -175,11 +175,14 @@ Four switches on Tools decide what a run does beyond planting:
   with a run still pending, so an interrupted boot cannot bootloop the phone.
   It plants over the adb shell, so it does not need Shizuku to be started once
   the reboot is done. The run is anchored by a foreground service, and the
-  notification counts the steps (1/5 shell, 2/5 payload, 3/5 plant, 4/5 helper,
-  5/5 `su`) so a quiet stretch is visible as slow rather than dead; the last
-  line is then posted as an ordinary notification, because the foreground one
-  goes away with the service. Where Android refuses the `dataSync` type from a
-  boot receiver it is started as `specialUse` instead. Root is confirmed with
+  notification has a five-step progress bar with the stage as its title and the
+  latest run line under it, so a quiet stretch is visible as slow rather than
+  dead; its channel is `IMPORTANCE_DEFAULT` so the start is announced once,
+  because a silent notification posted during boot was only noticed after the
+  run was over. The last line is then posted as an ordinary notification,
+  because the foreground one goes away with the service. Where Android refuses
+  the `dataSync` type from a boot receiver it is started as `specialUse`
+  instead. Root is confirmed with
   `su -c id`, polled for up to 90 s after `done`, because a shell that is still
   settling after boot is not a failed run: if it never answers, the run is
   recorded as unverified and the switch stays on, since the plant already

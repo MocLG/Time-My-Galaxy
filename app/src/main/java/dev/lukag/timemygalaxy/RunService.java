@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.os.SystemClock;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
@@ -22,12 +23,20 @@ import androidx.core.content.ContextCompat;
  */
 public class RunService extends Service {
 
-    private static final String CHANNEL = "run";
+    private static final String CHANNEL = "runs";
+    /** The first channel, created at IMPORTANCE_LOW: everything posted to it was silent. */
+    private static final String SILENT_CHANNEL = "run";
     private static final int ID = 0x5752;
     private static final int RESULT_ID = ID + 1;
+    private static final int STAGES = 5;
+    /** Shell output arrives in bursts; posting every line used to swamp the shade. */
+    private static final long MIN_UPDATE_MS = 300L;
     private static volatile RunService instance;
     private static volatile boolean stopWhenReady;
     private static volatile String latest = "";
+    private static volatile String detail = "";
+    private static volatile int step;
+    private static volatile long postedAt;
 
     private PowerManager.WakeLock wakeLock;
     private String build = "?";
@@ -35,6 +44,9 @@ public class RunService extends Service {
 
     static void start(Context context, String build) {
         latest = "";
+        detail = "";
+        step = 0;
+        postedAt = 0;
         Intent intent = new Intent(context, RunService.class).putExtra("build", build);
         try {
             ContextCompat.startForegroundService(context, intent);
@@ -43,15 +55,43 @@ public class RunService extends Service {
     }
 
     static void update(String text) {
+        post(text, false);
+    }
+
+    /**
+     * A numbered step of the run. Stages always post and drive the progress
+     * bar, so the shade shows how far along the run is even when the phone is
+     * slow enough that earlier lines were never looked at.
+     */
+    static void stage(int index, String text) {
+        step = index;
+        post(text, true);
+    }
+
+    /** The latest line of run output, kept as the notification's sub text. */
+    static void detail(String text) {
+        detail = text;
+        post(latest.isEmpty() ? "Starting" : latest, false);
+    }
+
+    private static void post(String text, boolean force) {
         // Remembered as well as posted: at boot the service can be created a
-        // second or two after the run starts, and every stage written in that
+        // second or two after the run starts, and every line written in that
         // window used to be dropped, so the shade showed nothing and then
         // jumped straight to the last line.
         latest = text;
         RunService service = instance;
-        if (service != null) {
-            service.notify(text);
+        if (service == null) {
+            return;
         }
+        long now = SystemClock.elapsedRealtime();
+        if (!force && now - postedAt < MIN_UPDATE_MS) {
+            // Latest already holds the newest text; the anchor will show it as
+            // soon as the burst quiets down.
+            return;
+        }
+        postedAt = now;
+        service.notify(text);
     }
 
     /**
@@ -176,15 +216,21 @@ public class RunService extends Service {
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent content = PendingIntent.getActivity(this, 0, open,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification notification = new NotificationCompat.Builder(this, CHANNEL)
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_run)
                 .setContentTitle("Time My Galaxy")
                 .setContentText(text)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setContentIntent(content)
-                .build();
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setContentIntent(content);
+        if (!detail.isEmpty()) {
+            builder.setSubText(detail);
+        }
+        if (step > 0) {
+            builder.setProgress(STAGES, step, false);
+        }
+        Notification notification = builder.build();
         int type = Build.VERSION.SDK_INT >= 34
                 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC : 0;
         if (specialUse) {
@@ -215,10 +261,19 @@ public class RunService extends Service {
         if (manager == null) {
             return;
         }
+        // DEFAULT, not LOW: a silent notification posted while the phone is
+        // still booting is only noticed once it is already over. Alerting once
+        // at the start announces the run; setOnlyAlertOnce keeps the rest quiet.
         NotificationChannel channel = new NotificationChannel(CHANNEL, "Exploit runs",
-                NotificationManager.IMPORTANCE_LOW);
+                NotificationManager.IMPORTANCE_DEFAULT);
         channel.setDescription("Keeps a running exploit supervised");
         manager.createNotificationChannel(channel);
+        // A channel's importance cannot be raised once created, so the silent
+        // one from earlier versions has to go rather than be reused.
+        try {
+            manager.deleteNotificationChannel(SILENT_CHANNEL);
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override

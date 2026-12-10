@@ -92,11 +92,12 @@ final class AutoRoot {
     }
 
     private static void execute(Context context) {
-        Shell.Log log = text -> RunService.update(text.trim());
+        // Run output belongs under the stage line, not in place of it.
+        Shell.Log log = text -> RunService.detail(text.trim());
         boolean planted = false;
         RunStore.Begin record = null;
         try {
-            RunService.update("1/5 waiting for the shell");
+            RunService.stage(1, "1/5 waiting for the shell");
             if (!waitForShell(log)) {
                 fail(context, "no shell appeared after boot (adb port and Shizuku both off)");
                 return;
@@ -109,7 +110,7 @@ final class AutoRoot {
                         ? "[i] notifications granted from the shell"
                         : "[i] notifications are off; this run stays silent");
             }
-            RunService.update("2/5 finding the payload");
+            RunService.stage(2, "2/5 finding the payload");
             PayloadChannel.Resolution resolution =
                     PayloadChannel.resolve(context, text -> log.line(text));
             if (!resolution.ok()) {
@@ -134,7 +135,7 @@ final class AutoRoot {
             record = RunStore.begin(context, target.build, target.verified, target.rev, false);
             RunStore.markPlanted(context, target.build);
             planted = true;
-            RunService.update("3/5 planting " + target.build);
+            RunService.stage(3, "3/5 planting " + target.build);
             Shell.capture(Runner.exportedLaunchCommand(), 20_000L,
                     PayloadStore.REMOTE_DIR, log);
 
@@ -165,7 +166,7 @@ final class AutoRoot {
             while (System.currentTimeMillis() < done) {
                 // The helper takes a while, and a notification that does not
                 // move for half a minute reads as a stalled run.
-                RunService.update("4/5 helper working ("
+                RunService.stage(4, "4/5 helper working ("
                         + (System.currentTimeMillis() - plantStart) / 1000 + "s)");
                 tail = Runner.loadTail(log);
                 if (!tail.startsWith("error:") && tail.contains("done")) {
@@ -193,7 +194,7 @@ final class AutoRoot {
                         rooted = true;
                         break;
                     }
-                    RunService.update("5/5 su is settling ("
+                    RunService.stage(5, "5/5 su is settling ("
                             + (rootUntil - System.currentTimeMillis() + 999) / 1000
                             + "s left)");
                     sleep(2000L);
