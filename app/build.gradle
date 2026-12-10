@@ -39,6 +39,7 @@ gradle.taskGraph.whenReady { graph ->
 android {
     namespace 'dev.lukag.timemygalaxy'
     compileSdk 35
+    ndkVersion '27.0.12077973'
 
     defaultConfig {
         applicationId 'dev.lukag.timemygalaxy'
@@ -46,6 +47,10 @@ android {
         targetSdk 35
         versionCode 8
         versionName '1.6'
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
 
         buildConfigField "String", "GIT_COMMIT", "\"${gitCommit}\""
         buildConfigField "String", "REPO_URL",
@@ -80,6 +85,13 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'src/main/jni/CMakeLists.txt'
+            version '3.22.1'
+        }
     }
 
     packaging {

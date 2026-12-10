@@ -1955,11 +1955,62 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (payloadError != null) {
             message.append("\n\nLast error: ").append(payloadError);
         }
-        new MaterialAlertDialogBuilder(this)
+        boolean fallback = DfRoot.eligible(this) && shellReady();
+        if (fallback) {
+            message.append("\n\nThis kernel is ").append(DfRoot.kernelRelease())
+                    .append(", which DirtyFrag (CVE-2026-43284) also covers, so the "
+                            + "fallback can try instead. It loads its own kernel module "
+                            + "and needs the manager installed.");
+        }
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
                 .setTitle("Payload not available")
                 .setMessage(message.toString())
-                .setPositiveButton("OK", null)
-                .show();
+                .setPositiveButton("OK", null);
+        if (fallback) {
+            builder.setNegativeButton("Use DirtyFrag", (d, w) -> runDirtyFrag());
+        }
+        builder.show();
+    }
+
+    /**
+     * Second root path, for a firmware this app has no payload for. Never
+     * automatic: it is a different exploit and the user asks for it.
+     */
+    private void runDirtyFrag() {
+        if (busy.get()) {
+            return;
+        }
+        if (!shellReady()) {
+            requestShizuku();
+            return;
+        }
+        executor.execute(() -> {
+            setBusy(true);
+            long startedAt = System.currentTimeMillis();
+            RunService.start(this, "DirtyFrag");
+            try {
+                appendLog("[*] firmware payload unavailable; trying the DirtyFrag fallback\n");
+                int code = DfRoot.run(this, text -> appendLog(text));
+                appendLog("[i] DirtyFrag exit " + code + " after "
+                        + (System.currentTimeMillis() - startedAt) / 1000 + "s\n");
+                String id = captureShell("su -c " + quote("id"), 20_000L).trim();
+                appendLog("[*] su -c id: " + id + "\n");
+                if (id.contains("uid=0")) {
+                    ksuReady = true;
+                    appendLog("[+] root is live\n");
+                    hardenParkedProcess();
+                    enableAdbTransport();
+                } else {
+                    appendLog("[!] no root after the fallback\n");
+                }
+            } catch (Throwable t) {
+                appendLog("[-] fallback failed: " + message(t) + "\n");
+            } finally {
+                RunService.stop(this);
+                setBusy(false);
+                ui.post(this::refreshStatus);
+            }
+        });
     }
 
     @Override

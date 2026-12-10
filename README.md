@@ -194,6 +194,18 @@ with `adb shell getprop ro.build.version.incremental`.
 `MEMSTART_PAGE` defaults to `0x80000` and is not derivable from firmware. Use
 `--memstart-page` if the board reports a different `memstart_addr`.
 
+## Fallback root
+
+When a firmware has no payload and the kernel is not 6.1, the app offers the
+DirtyFrag path (CVE-2026-43284) instead. It is the mitschud/DirtyFrag chain
+(itself derived from diabl0w/DFRoot), ported as a second root path: it writes
+through the IpSec page cache into a system library, loads its own
+`dfroot-<kmi>.ko`, and hands the manager's `libksud.so` to the kernel. It shares
+this app's module and soft-reboot switches, needs the manager installed, and is
+GPL-2.0-only like the rest of the project. The two kernel modules under
+`app/src/main/jni/ko/` come from that project and must be rebuilt from its
+`lkm/dfroot.c` when that file changes.
+
 ## Warning
 
 This is a kernel exploit. A failed plant can leave stale timerqueue state and
