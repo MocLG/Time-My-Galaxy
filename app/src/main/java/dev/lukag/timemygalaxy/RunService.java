@@ -13,6 +13,9 @@ import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.SystemClock;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
@@ -37,6 +40,11 @@ public class RunService extends Service {
     private static volatile String detail = "";
     private static volatile int step;
     private static volatile long postedAt;
+    private static volatile long runStart;
+    private static volatile int trailStep;
+    /** Stages already reached, so a notification opened late still shows the path. */
+    private static final List<String> trail = new ArrayList<>();
+    private static final List<Long> trailAt = new ArrayList<>();
 
     private PowerManager.WakeLock wakeLock;
     private String build = "?";
@@ -47,6 +55,12 @@ public class RunService extends Service {
         detail = "";
         step = 0;
         postedAt = 0;
+        runStart = SystemClock.elapsedRealtime();
+        trailStep = 0;
+        synchronized (trail) {
+            trail.clear();
+            trailAt.clear();
+        }
         Intent intent = new Intent(context, RunService.class).putExtra("build", build);
         try {
             ContextCompat.startForegroundService(context, intent);
@@ -65,6 +79,24 @@ public class RunService extends Service {
      */
     static void stage(int index, String text) {
         step = index;
+        long at = runStart == 0 ? 0 : (SystemClock.elapsedRealtime() - runStart) / 1000;
+        synchronized (trail) {
+            // A stage that ticks (the helper and su waits) replaces its own
+            // line instead of filling the trail with its progress updates, and
+            // it keeps the time the stage began.
+            if (index == trailStep && !trail.isEmpty()) {
+                long since = trailAt.get(trailAt.size() - 1);
+                trail.set(trail.size() - 1, since + "s  " + text);
+            } else {
+                trail.add(at + "s  " + text);
+                trailAt.add(at);
+            }
+            trailStep = index;
+            while (trail.size() > STAGES) {
+                trail.remove(0);
+                trailAt.remove(0);
+            }
+        }
         post(text, true);
     }
 
@@ -229,6 +261,16 @@ public class RunService extends Service {
         }
         if (step > 0) {
             builder.setProgress(STAGES, step, false);
+        }
+        // A boot run is over before the phone is unlocked and the shade is
+        // drawn, so the expanded notification carries the stages it went
+        // through instead of only the one it is sitting on.
+        String path;
+        synchronized (trail) {
+            path = String.join("\n", trail);
+        }
+        if (!path.isEmpty()) {
+            builder.setStyle(new NotificationCompat.BigTextStyle().bigText(path));
         }
         Notification notification = builder.build();
         int type = Build.VERSION.SDK_INT >= 34
