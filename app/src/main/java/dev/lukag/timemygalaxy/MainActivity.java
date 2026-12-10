@@ -77,8 +77,6 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private static final int LOG_LIMIT = 150_000;
     private static final String UI_PREFS = "wroot-ui";
     private static final String PREF_DARK = "dark";
-    private static final String PREF_DISABLE_MODULES = "disable-modules";
-    private static final String PREF_SOFT_REBOOT = "auto-soft-reboot";
     private static final String LOAD_LOG = PayloadStore.REMOTE_DIR + "/wr_load.log";
     private static final String EXEC_LOG = PayloadStore.REMOTE_DIR + "/wr_exec.log";
     private static final String RUN_LOG = PayloadStore.REMOTE_DIR + "/run.log";
@@ -128,6 +126,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private MaterialSwitch providerSwitch;
     private MaterialSwitch modulesSwitch;
     private MaterialSwitch autoSoftRebootSwitch;
+    private MaterialSwitch autoRootSwitch;
+    private TextView autoRootNote;
     private TextView providerNote;
     private Button customButton;
     private Button customClearButton;
@@ -155,6 +155,20 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
 
     private boolean prefBool(String key) {
         return getSharedPreferences(UI_PREFS, MODE_PRIVATE).getBoolean(key, false);
+    }
+
+    /** Shows why auto root switched itself off, if it did. */
+    private void refreshAutoRootNote() {
+        if (autoRootNote == null) {
+            return;
+        }
+        String note = AutoRoot.note(this);
+        boolean show = !note.isEmpty();
+        autoRootNote.setText(note);
+        autoRootNote.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (autoRootSwitch != null) {
+            autoRootSwitch.setChecked(AutoRoot.enabled(this));
+        }
     }
 
     private boolean isDarkEnabled() {
@@ -354,14 +368,20 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         providerSwitch = view.findViewById(R.id.providerSwitch);
         modulesSwitch = view.findViewById(R.id.modulesSwitch);
         autoSoftRebootSwitch = view.findViewById(R.id.autoSoftRebootSwitch);
-        modulesSwitch.setChecked(prefBool(PREF_DISABLE_MODULES));
-        autoSoftRebootSwitch.setChecked(prefBool(PREF_SOFT_REBOOT));
+        autoRootSwitch = view.findViewById(R.id.autoRootSwitch);
+        autoRootNote = view.findViewById(R.id.autoRootNote);
+        modulesSwitch.setChecked(Options.disableModules(this));
+        autoSoftRebootSwitch.setChecked(Options.softReboot(this));
+        autoRootSwitch.setChecked(AutoRoot.enabled(this));
         modulesSwitch.setOnCheckedChangeListener((button, checked) ->
-                getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit()
-                        .putBoolean(PREF_DISABLE_MODULES, checked).apply());
+                Options.setDisableModules(this, checked));
         autoSoftRebootSwitch.setOnCheckedChangeListener((button, checked) ->
-                getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit()
-                        .putBoolean(PREF_SOFT_REBOOT, checked).apply());
+                Options.setSoftReboot(this, checked));
+        autoRootSwitch.setOnCheckedChangeListener((button, checked) -> {
+            AutoRoot.setEnabled(this, checked);
+            refreshAutoRootNote();
+        });
+        refreshAutoRootNote();
         providerNote = view.findViewById(R.id.providerNote);
 
         repairButton.setOnClickListener(v -> repairManager());
@@ -515,7 +535,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
         setEnabled(!busy.get(), repairButton, buildsButton, systemUiButton, softRebootButton,
                 diagnosticsButton, updateButton, repoButton, autoUpdateSwitch,
-                modulesSwitch, autoSoftRebootSwitch);
+                modulesSwitch, autoSoftRebootSwitch, autoRootSwitch);
         if (commandButton != null) {
             commandButton.setEnabled(!busy.get() && (granted || adb));
             checkButton.setEnabled(!busy.get() && (granted || adb));
@@ -1141,8 +1161,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 appendLog("[*] staging payload " + current.build + " (" + run.label
                         + ") before running\n");
                 PayloadStore.stageAll(current.dir, current.build, run, this);
-                PayloadStore.writeOpts(prefBool(PREF_DISABLE_MODULES),
-                        prefBool(PREF_SOFT_REBOOT), this);
+                PayloadStore.writeOpts(Options.disableModules(this),
+                        Options.softReboot(this), this);
 
                 String parked = readPidOrNull();
                 if (parked == null) {
@@ -1191,16 +1211,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 };
                 // New session + file-backed stdio: neither Shizuku's process
                 // group nor its log pipe can end the exploit when it restarts.
-                String launch = "cd " + quote(PayloadStore.REMOTE_DIR)
-                        + " && trap '' 1 13"
-                        + " && if command -v setsid >/dev/null 2>&1"
-                        + " && setsid true 2>/dev/null; then"
-                        + " echo 'launcher: setsid' >> " + quote(RUN_LOG) + ";"
-                        + " setsid ./wr_timerfd >> " + quote(RUN_LOG)
-                        + " 2>&1 < /dev/null &"
-                        + " else echo 'launcher: fallback' >> " + quote(RUN_LOG) + ";"
-                        + " ./wr_timerfd >> " + quote(RUN_LOG)
-                        + " 2>&1 < /dev/null & fi";
+                String launch = Runner.launchCommand();
                 appendLog("[*] planting wr_timerfd detached from Shizuku\n");
                 record = RunStore.begin(this, current.build, current.verified, current.rev,
                         current.custom);
