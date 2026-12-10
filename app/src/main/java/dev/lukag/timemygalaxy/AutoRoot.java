@@ -96,6 +96,7 @@ final class AutoRoot {
         boolean planted = false;
         RunStore.Begin record = null;
         try {
+            RunService.update("1/5 waiting for the shell");
             if (!waitForShell(log)) {
                 fail(context, "no shell appeared after boot (adb port and Shizuku both off)");
                 return;
@@ -108,6 +109,7 @@ final class AutoRoot {
                         ? "[i] notifications granted from the shell"
                         : "[i] notifications are off; this run stays silent");
             }
+            RunService.update("2/5 finding the payload");
             PayloadChannel.Resolution resolution =
                     PayloadChannel.resolve(context, text -> log.line(text));
             if (!resolution.ok()) {
@@ -132,7 +134,7 @@ final class AutoRoot {
             record = RunStore.begin(context, target.build, target.verified, target.rev, false);
             RunStore.markPlanted(context, target.build);
             planted = true;
-            RunService.update("Planting " + target.build);
+            RunService.update("3/5 planting " + target.build);
             Shell.capture(Runner.exportedLaunchCommand(), 20_000L,
                     PayloadStore.REMOTE_DIR, log);
 
@@ -157,9 +159,14 @@ final class AutoRoot {
             }
 
             String tail = "";
-            long done = System.currentTimeMillis() + DONE_WAIT_MS;
+            long plantStart = System.currentTimeMillis();
+            long done = plantStart + DONE_WAIT_MS;
             boolean finished = false;
             while (System.currentTimeMillis() < done) {
+                // The helper takes a while, and a notification that does not
+                // move for half a minute reads as a stalled run.
+                RunService.update("4/5 helper working ("
+                        + (System.currentTimeMillis() - plantStart) / 1000 + "s)");
                 tail = Runner.loadTail(log);
                 if (!tail.startsWith("error:") && tail.contains("done")) {
                     finished = true;
@@ -186,9 +193,9 @@ final class AutoRoot {
                         rooted = true;
                         break;
                     }
-                    RunService.update("Waiting for su after done ("
-                            + (ROOT_WAIT_MS - (rootUntil - System.currentTimeMillis())) / 1000
-                            + "s)");
+                    RunService.update("5/5 su is settling ("
+                            + (rootUntil - System.currentTimeMillis() + 999) / 1000
+                            + "s left)");
                     sleep(2000L);
                 }
                 if (!rooted) {
@@ -206,7 +213,8 @@ final class AutoRoot {
                                     + ROOT_WAIT_MS / 1000 + "s (" + why + "). Auto root stays "
                                     + "on; run `su -c id` once the phone has settled.")
                             .apply();
-                    RunService.update("Root planted, su not answering");
+                    RunService.result(context, "Root planted, but su did not answer in "
+                            + ROOT_WAIT_MS / 1000 + "s. Auto root stays on.");
                     return;
                 }
                 harden(context, log, pid);
@@ -214,6 +222,7 @@ final class AutoRoot {
                 prefs(context).edit().putBoolean(PREF_PENDING, false)
                         .putInt(PREF_FAILURES, 0).apply();
                 RunService.update("Root restored");
+                RunService.result(context, "Root restored on " + record.build);
             } else {
                 RunStore.finish(context, record, "timeout", "no done marker",
                         false, false);
@@ -264,7 +273,7 @@ final class AutoRoot {
                 .putBoolean(PREF_ENABLED, false)
                 .putString(PREF_NOTE, "Automatic root turned itself off: " + reason + ".")
                 .apply();
-        RunService.update("Auto root off: " + reason);
+        RunService.result(context, "Auto root turned itself off: " + reason);
     }
 
     private static SharedPreferences prefs(Context context) {

@@ -24,14 +24,17 @@ public class RunService extends Service {
 
     private static final String CHANNEL = "run";
     private static final int ID = 0x5752;
+    private static final int RESULT_ID = ID + 1;
     private static volatile RunService instance;
     private static volatile boolean stopWhenReady;
+    private static volatile String latest = "";
 
     private PowerManager.WakeLock wakeLock;
     private String build = "?";
     private boolean specialUse;
 
     static void start(Context context, String build) {
+        latest = "";
         Intent intent = new Intent(context, RunService.class).putExtra("build", build);
         try {
             ContextCompat.startForegroundService(context, intent);
@@ -40,9 +43,44 @@ public class RunService extends Service {
     }
 
     static void update(String text) {
+        // Remembered as well as posted: at boot the service can be created a
+        // second or two after the run starts, and every stage written in that
+        // window used to be dropped, so the shade showed nothing and then
+        // jumped straight to the last line.
+        latest = text;
         RunService service = instance;
         if (service != null) {
             service.notify(text);
+        }
+    }
+
+    /**
+     * Leaves the outcome in the shade after the anchor is gone. The foreground
+     * notification disappears with the service, so the final line used to be
+     * unreadable: the run looked like it simply stopped after the last stage.
+     */
+    static void result(Context context, String text) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null) {
+            return;
+        }
+        channel(context);
+        Intent open = new Intent(context, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent content = PendingIntent.getActivity(context, 0, open,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification notification = new NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_run)
+                .setContentTitle("Time My Galaxy")
+                .setContentText(text)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setContentIntent(content)
+                .build();
+        try {
+            manager.notify(RESULT_ID, notification);
+        } catch (Throwable ignored) {
         }
     }
 
@@ -108,11 +146,11 @@ public class RunService extends Service {
             wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TimeMyGalaxy:run");
             wakeLock.acquire(10 * 60 * 1000L);
         }
-        createChannel();
+        channel(this);
         // Foreground here, not in onStartCommand: the run can end while the
         // intent is still queued, and a service that never called
         // startForeground() is a crash the moment it is stopped.
-        notify("Starting");
+        notify(latest.isEmpty() ? "Starting" : latest);
         if (stopWhenReady) {
             stopWhenReady = false;
             stopSelf();
@@ -127,7 +165,9 @@ public class RunService extends Service {
                 build = value;
             }
         }
-        notify("Supervising " + build);
+        if (latest.isEmpty()) {
+            notify("Supervising " + build);
+        }
         return START_NOT_STICKY;
     }
 
@@ -170,8 +210,8 @@ public class RunService extends Service {
         }
     }
 
-    private void createChannel() {
-        NotificationManager manager = getSystemService(NotificationManager.class);
+    private static void channel(Context context) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) {
             return;
         }
