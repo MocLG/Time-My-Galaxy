@@ -25,6 +25,7 @@ public class RunService extends Service {
     private static final String CHANNEL = "run";
     private static final int ID = 0x5752;
     private static volatile RunService instance;
+    private static volatile boolean stopWhenReady;
 
     private PowerManager.WakeLock wakeLock;
     private String build = "?";
@@ -45,6 +46,15 @@ public class RunService extends Service {
     }
 
     static void stop(Context context) {
+        if (instance == null) {
+            // A run that bails out in its first milliseconds stops the anchor
+            // before the system ever created it. Stopping a startForegroundService()
+            // that has not reached startForeground() makes the system throw
+            // ForegroundServiceDidNotStartInTimeException at the app, so the stop
+            // waits for onCreate instead, which is where the notification is set.
+            stopWhenReady = true;
+            return;
+        }
         try {
             context.stopService(new Intent(context, RunService.class));
         } catch (Throwable ignored) {
@@ -61,6 +71,14 @@ public class RunService extends Service {
             wakeLock.acquire(10 * 60 * 1000L);
         }
         createChannel();
+        // Foreground here, not in onStartCommand: the run can end while the
+        // intent is still queued, and a service that never called
+        // startForeground() is a crash the moment it is stopped.
+        notify("Starting");
+        if (stopWhenReady) {
+            stopWhenReady = false;
+            stopSelf();
+        }
     }
 
     @Override
