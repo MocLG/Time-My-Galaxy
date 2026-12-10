@@ -173,8 +173,14 @@ Four switches on Tools decide what a run does beyond planting:
 - **Auto root after reboot** runs the exploit again after a real reboot. It
   never fires after a soft reboot, and it turns itself off when a boot arrives
   with a run still pending, so an interrupted boot cannot bootloop the phone.
-  It proves root with `su -c id` before recording success. It plants over the
-  adb shell, so it does not need Shizuku to be started once the reboot is done.
+  It plants over the adb shell, so it does not need Shizuku to be started once
+  the reboot is done. The run is anchored by a foreground service, and the
+  notification shows each step; where Android refuses the `dataSync` type from
+  a boot receiver it is started as `specialUse` instead. Root is confirmed with
+  `su -c id`, polled for up to 90 s after `done`, because a shell that is still
+  settling after boot is not a failed run: if it never answers, the run is
+  recorded as unverified and the switch stays on, since the plant already
+  happened and that boot is spent either way.
 - **Force the DirtyFrag fallback** makes Run use the fallback before payload
   resolution, so a verified or untested payload is skipped. It is greyed out on
   6.1 kernels, where DirtyFrag does not work at all.
@@ -196,6 +202,16 @@ byte digests are still verified after each copy.
 
 Tapping the transport chip re-probes the port. It reports the adb shell when it
 answers and only asks for Shizuku when nothing does.
+
+The payload log is read over the adb shell as well: the app has no long-lived
+stream there, so it rereads `run.log` once a second and appends only the new
+part. A run without Shizuku is therefore just as readable while it happens as
+one over Shizuku.
+
+Progress and results arrive as a notification, so the app asks for the
+notification permission on first open. A shell can grant it with no dialog
+(`pm grant`), which is what auto root uses at boot, where there is no UI; the
+permission prompt is the fallback when no shell answers.
 
 ## Process lifetime
 
