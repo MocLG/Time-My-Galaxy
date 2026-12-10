@@ -29,6 +29,7 @@ public class RunService extends Service {
 
     private PowerManager.WakeLock wakeLock;
     private String build = "?";
+    private boolean specialUse;
 
     static void start(Context context, String build) {
         Intent intent = new Intent(context, RunService.class).putExtra("build", build);
@@ -43,6 +44,43 @@ public class RunService extends Service {
         if (service != null) {
             service.notify(text);
         }
+    }
+
+    /** True when a notification posted now would actually be seen. */
+    static boolean notificationsAllowed(Context context) {
+        if (Build.VERSION.SDK_INT < 33) {
+            return true;
+        }
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        return manager != null && manager.areNotificationsEnabled();
+    }
+
+    /**
+     * The shell user can grant the notification permission for this package,
+     * which is the same switch the prompt sets and needs no UI. Auto root runs
+     * at boot with nobody to ask, so it uses this first and the caller falls
+     * back to the prompt only when no shell answers.
+     */
+    static boolean grantNotifications(Context context) {
+        if (notificationsAllowed(context)) {
+            return true;
+        }
+        Shell.capture("pm grant " + context.getPackageName()
+                + " android.permission.POST_NOTIFICATIONS", 10_000L, null, null);
+        // The notification manager caches the answer, so give the grant a moment
+        // to land before deciding the shell could not do it.
+        for (int i = 0; i < 5; i++) {
+            if (notificationsAllowed(context)) {
+                return true;
+            }
+            try {
+                Thread.sleep(200L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return notificationsAllowed(context);
     }
 
     static void stop(Context context) {
@@ -107,12 +145,28 @@ public class RunService extends Service {
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setContentIntent(content)
                 .build();
+        int type = Build.VERSION.SDK_INT >= 34
+                ? ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC : 0;
+        if (specialUse) {
+            type = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
+        }
         try {
-            ServiceCompat.startForeground(this, ID, notification,
-                    Build.VERSION.SDK_INT >= 34
-                            ? ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC : 0);
-        } catch (Throwable ignored) {
-            // The run continues even when the system refuses the anchor.
+            ServiceCompat.startForeground(this, ID, notification, type);
+        } catch (Throwable t) {
+            // Android 15 turns away a dataSync foreground service started from
+            // BOOT_COMPLETED, which is exactly how auto root begins: without a
+            // second type there is no anchor and no progress notification at
+            // all. specialUse is the one type that is still allowed there, so
+            // the run is retried with it and the choice is remembered.
+            if (!specialUse) {
+                try {
+                    ServiceCompat.startForeground(this, ID, notification,
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+                    specialUse = true;
+                } catch (Throwable ignored) {
+                    // The run continues even when the system refuses the anchor.
+                }
+            }
         }
     }
 

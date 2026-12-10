@@ -68,6 +68,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
 
     private static final int REQUEST_SHIZUKU = 0x5752;
     private static final int REQUEST_CUSTOM_ZIP = 0x5753;
+    private static final int REQUEST_NOTIFICATIONS = 0x5754;
     private static final long SUPERVISE_MS = 6 * 60 * 1000L;
     private static final long POLL_MS = 500L;
     private static final int LOG_LIMIT = 150_000;
@@ -135,6 +136,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private Button clearHistoryButton;
 
     private volatile Process tailProcess;
+    private volatile boolean tailPolling;
+    private boolean notificationsAsked;
     private volatile String exploitPid;
     private volatile Targets.Target target;
     private volatile Targets.Target downloadedTarget;
@@ -214,6 +217,39 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         maybeAutoCheck();
         resolvePayload(this::initialResolved);
         ui.postDelayed(this::autoRequestShizuku, 600);
+        ui.postDelayed(() -> askForNotifications(false), 900);
+    }
+
+    /**
+     * Run progress lives in the notification, so without this permission a
+     * background run is silent. The shell can grant it with no dialog, which is
+     * also the only way auto root can get it at boot, so that is tried first;
+     * the prompt is the fallback when no shell answers. Asked once per process,
+     * and again from the auto-root switch when that is turned on later.
+     */
+    private void askForNotifications(boolean onlyForAutoRoot) {
+        if (android.os.Build.VERSION.SDK_INT < 33 || notificationsAsked) {
+            return;
+        }
+        if (RunService.notificationsAllowed(this)) {
+            return;
+        }
+        if (onlyForAutoRoot && !AutoRoot.enabled(this)) {
+            return;
+        }
+        notificationsAsked = true;
+        executor.execute(() -> {
+            boolean granted = RunService.grantNotifications(this);
+            ui.post(() -> {
+                if (granted) {
+                    appendLog("[+] notifications allowed\n");
+                } else if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                            REQUEST_NOTIFICATIONS);
+                }
+            });
+        });
     }
 
     @Override
@@ -386,6 +422,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         autoRootSwitch.setOnCheckedChangeListener((button, checked) -> {
             AutoRoot.setEnabled(this, checked);
             refreshAutoRootNote();
+            askForNotifications(true);
         });
         refreshAutoRootNote();
         forceDirtyFragSwitch = view.findViewById(R.id.forceDirtyFragSwitch);
@@ -1323,8 +1360,10 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 appendLog("[i] pid " + pid + " oom_score_adj " + readAdj(pid) + "\n");
                 appendLog("[i] detached: own session, stdout in " + RUN_LOG + "\n");
 
-                // The live tail is a Shizuku-only nicety: the supervisor below
-                // rereads the log anyway, and an adb shell would just block here.
+                // The payload log is what the run is judged by, so it has to
+                // reach the app over either transport. Shizuku hands out a
+                // stream; the adb shell cannot, so the file is polled instead.
+                boolean tailing = false;
                 if (ShizukuBridge.isRunning()) {
                     try {
                         tail = ShizukuBridge.exec(new String[]{"/system/bin/sh", "-c",
@@ -1333,9 +1372,13 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                         tailProcess = tail;
                         pump(tail.getInputStream(), "out");
                         pump(tail.getErrorStream(), "err");
+                        tailing = true;
                     } catch (Throwable t) {
                         appendLog("[!] live log unavailable: " + message(t) + "\n");
                     }
+                }
+                if (!tailing && Shell.adb()) {
+                    startLogPolling();
                 }
 
                 long runStartedAt = System.currentTimeMillis();
@@ -1447,6 +1490,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 detail = message(t);
                 appendLog("[-] run failed: " + message(t) + "\n");
             } finally {
+                tailPolling = false;
                 if (tail != null) {
                     try {
                         Thread.sleep(500);
@@ -2016,6 +2060,49 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     /** Runs a shell command through Shizuku with a timeout, merging stdout/stderr. */
     private String captureShell(String command, long timeoutMs, String dir) {
         return Shell.capture(command, timeoutMs, dir, text -> appendLog(text + "\n")).out;
+    }
+
+    /**
+     * The adb shell has no long-lived stream in this app, so the payload log is
+     * reread once a second and only the new part is appended. Without this a
+     * run without Shizuku shows nothing between "planting" and the result.
+     */
+    private void startLogPolling() {
+        tailPolling = true;
+        Thread thread = new Thread(() -> {
+            String seen = "";
+            while (tailPolling) {
+                String text = captureShell("tail -c 65536 " + quote(RUN_LOG)
+                        + " 2>/dev/null", 8000L);
+                if (!text.isEmpty() && !text.startsWith("error:")) {
+                    String fresh = text.startsWith(seen)
+                            ? text.substring(seen.length()) : newSince(seen, text);
+                    if (!fresh.isEmpty()) {
+                        appendLog(fresh);
+                    }
+                    seen = text;
+                }
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }, "log-poll");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** The part of text that follows the longest tail of seen that it repeats. */
+    private static String newSince(String seen, String text) {
+        int max = Math.min(seen.length(), text.length());
+        for (int n = max; n > 0; n--) {
+            if (seen.regionMatches(seen.length() - n, text, 0, n)) {
+                return text.substring(n);
+            }
+        }
+        return text;
     }
 
     private Thread pump(InputStream stream, String tag) {
