@@ -88,7 +88,8 @@ flag is set only after a run succeeds on that firmware.
 
 ## Use
 
-1. Start Shizuku as the shell user.
+1. Start Shizuku as the shell user. Only the first run needs it: setting up the
+   app's adb shell needs root, and root comes from that run.
 2. Open the app and approve the automatic Shizuku prompt.
 3. Tap **Run exploit**. The app stages the signed payload into
    `/data/local/tmp/wr` and plants it. Leave the phone idle for 10-60 s.
@@ -148,6 +149,38 @@ opens, at most every 12 hours and only while online, and installs a newer
 release through root or Shizuku without an app dialog. The header links the
 version, commit, and any newer release.
 
+### Root behaviour
+
+Four switches on Tools decide what a run does beyond planting:
+
+- **Disable modules** marks every installed module disabled, from the helper
+  before `late-load` and again from the ksu domain afterwards, so a module that
+  crashes the kernel comes back disarmed. The marker is the `disable` file
+  KernelSU skips in `/data/adb/modules/<id>/`. On DEFEX builds the kernel
+  context cannot create a file inside `/data/adb`, so the empty file is made on
+  the same filesystem and renamed into the module directory, which moves the
+  inode without writing data; a direct create stays as the fallback. A soft
+  reboot reloads modules, so the markers take effect after one.
+- **Soft reboot after root** runs `ksud soft-reboot` about 8 s after the helper
+  reports `done`, so the app can record the run first. It uses the same ksud
+  order as the Soft reboot button: the ksud staged for this run, then
+  `/data/adb/ksud`. Its output goes to `wr_load.log`, so a refusal is visible.
+- **Auto root after reboot** runs the exploit again after a real reboot. It
+  never fires after a soft reboot, and it turns itself off when a boot arrives
+  with a run still pending, so an interrupted boot cannot bootloop the phone.
+  It proves root with `su -c id` before recording success.
+- **Force the DirtyFrag fallback** makes Run use the fallback before payload
+  resolution, so a verified or untested payload is skipped. It is greyed out on
+  6.1 kernels, where DirtyFrag does not work at all.
+
+### Adb shell
+
+After the first successful run the app turns adbd into a listener on port 2071,
+appends its own key to `/data/misc/adb/adb_keys`, and restarts adbd detached,
+because adbd parents the shell that would otherwise stop it. From then on every
+root command goes over that shell and Shizuku is only the fallback. The port is
+`persist.adb.tcp.port`, so it survives reboots.
+
 ## Process lifetime
 
 The exploit is detached from Shizuku and survives closing the app, restarting
@@ -197,7 +230,9 @@ with `adb shell getprop ro.build.version.incremental`.
 ## Fallback root
 
 When a firmware has no payload and the kernel is not 6.1, the app offers the
-DirtyFrag path (CVE-2026-43284) instead. It is the mitschud/DirtyFrag chain
+DirtyFrag path (CVE-2026-43284) instead; **Force the DirtyFrag fallback** on
+Tools makes that path win even when a payload is available, and does not apply
+on 6.1, where the chain does not work. It is the mitschud/DirtyFrag chain
 (itself derived from diabl0w/DFRoot), ported as a second root path: it writes
 through the IpSec page cache into a system library, loads its own
 `dfroot-<kmi>.ko`, and hands the manager's `libksud.so` to the kernel. Before it
