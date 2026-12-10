@@ -77,12 +77,34 @@ final class AdbKey {
         return new AdbKey(privateKey, encode(pub));
     }
 
-    /** Sign the 20-byte token adbd sends; PKCS#1 v1.5 with SHA-1, as adb expects. */
+    /** ASN.1 DigestInfo for SHA-1, the prefix adbd's RSA_verify expects. */
+    private static final byte[] SHA1_DIGEST_INFO = {
+            0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e, 0x03, 0x02, 0x1a,
+            0x05, 0x00, 0x04, 0x14};
+
+    /**
+     * Sign the 20-byte token adbd sends. adbd verifies with RSA_verify(NID_sha1,
+     * token, 20, ...), which does not hash: it treats the token as the SHA-1
+     * digest and expects PKCS#1 v1.5 over DigestInfo || token. SHA1withRSA
+     * would hash the token first, and adbd then rejects every signature and just
+     * asks again, which is what "authentication did not complete" looked like.
+     */
     byte[] sign(byte[] token) throws Exception {
-        Signature signer = Signature.getInstance("SHA1withRSA");
-        signer.initSign(key);
-        signer.update(token);
-        return signer.sign();
+        byte[] digest = new byte[SHA1_DIGEST_INFO.length + token.length];
+        System.arraycopy(SHA1_DIGEST_INFO, 0, digest, 0, SHA1_DIGEST_INFO.length);
+        System.arraycopy(token, 0, digest, SHA1_DIGEST_INFO.length, token.length);
+        try {
+            Signature signer = Signature.getInstance("NONEwithRSA");
+            signer.initSign(key);
+            signer.update(digest);
+            return signer.sign();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            // Same block, through the padding cipher: PKCS#1 v1.5 with a private
+            // key is exactly a signature, so this needs no SHA-1 support at all.
+            javax.crypto.Cipher rsa = javax.crypto.Cipher.getInstance("RSA/ECB/PKCS1Padding");
+            rsa.init(javax.crypto.Cipher.ENCRYPT_MODE, key);
+            return rsa.doFinal(digest);
+        }
     }
 
     byte[] publicBlob() {
