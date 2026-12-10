@@ -179,40 +179,60 @@ final class AdbBridge {
      * word splitting or globbing applies, and quoting it would collide with the
      * single quotes the whole script is wrapped in for su -c.
      */
-    static String propScript() {
-        return "setprop persist.adb.tcp.port " + PORT
-                + "; setprop service.adb.tcp.port " + PORT
-                + "; echo port=$(getprop service.adb.tcp.port)"
-                + " persist=$(getprop persist.adb.tcp.port)";
-    }
-
     /**
-     * The key half, run only once adbd is already up: an adb_keys line written
-     * before an adbd start does not survive it on the S731B, while a line
-     * written afterwards is picked up live, so the order matters.
+     * Everything that has to outlive the shell that starts it: the properties,
+     * the adbd restart, the wait for the port, then the key. It goes into a
+     * file as base64 so no quoting layer can mangle it, and it runs in its own
+     * session, because a plain `su -c` child is killed when Shizuku is.
+     *
+     * Order matters. A restart takes Shizuku with it (it is started from an
+     * adb shell), so any step after the restart must not need a shell at all:
+     * the app only polls the port and handshakes over TCP afterwards. And an
+     * adb_keys line written before adbd starts does not survive the start on
+     * the S731B, while one written afterwards is picked up live, so the key is
+     * written only once the port answers.
      */
-    static String keyScript(AdbKey key) {
+    static String setupScript(AdbKey key) {
         String line = key.publicLine();
-        return "K=/data/misc/adb/adb_keys"
-                + "; mkdir -p /data/misc/adb"
-                + "; touch $K"
-                + "; grep -qxF " + line + " $K 2>/dev/null || echo " + line + " >> $K"
-                + "; chown system:shell $K 2>/dev/null"
-                + "; chmod 0640 $K 2>/dev/null"
-                + "; restorecon $K 2>/dev/null"
-                + "; echo keys=$(wc -l < $K 2>/dev/null)"
-                + " tmg=$(grep -c timemygalaxy $K 2>/dev/null)";
+        String body = "#!/system/bin/sh\n"
+                + "setprop persist.adb.tcp.port " + PORT + "\n"
+                + "setprop service.adb.tcp.port " + PORT + "\n"
+                + "if ! ss -ltn 2>/dev/null | grep -q ':" + PORT + "'; then\n"
+                + "  stop adbd\n"
+                + "  sleep 2\n"
+                + "  start adbd\n"
+                + "  sleep 2\n"
+                + "  pidof adbd >/dev/null 2>&1 || start adbd\n"
+                + "  n=0\n"
+                + "  while ! ss -ltn 2>/dev/null | grep -q ':" + PORT + "'; do\n"
+                + "    sleep 1\n"
+                + "    n=$((n+1))\n"
+                + "    [ $n -ge 12 ] && break\n"
+                + "  done\n"
+                + "fi\n"
+                + "K=/data/misc/adb/adb_keys\n"
+                + "mkdir -p /data/misc/adb\n"
+                + "touch \"$K\"\n"
+                + "grep -qxF \"" + line + "\" \"$K\" 2>/dev/null || echo \"" + line
+                + "\" >> \"$K\"\n"
+                + "chown system:shell \"$K\" 2>/dev/null\n"
+                + "chmod 0640 \"$K\" 2>/dev/null\n"
+                + "restorecon \"$K\" 2>/dev/null\n"
+                + "echo \"port=$(getprop service.adb.tcp.port)"
+                + " persist=$(getprop persist.adb.tcp.port)"
+                + " keys=$(wc -l < \"$K\")"
+                + " tmg=$(grep -c timemygalaxy \"$K\")\""
+                + " > /data/local/tmp/tmg_setup.log\n";
+        String b64 = android.util.Base64.encodeToString(
+                body.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                android.util.Base64.NO_WRAP);
+        return "echo " + b64 + " | base64 -d > /data/local/tmp/tmg_setup.sh"
+                + "; chmod 755 /data/local/tmp/tmg_setup.sh"
+                + "; setsid /system/bin/sh /data/local/tmp/tmg_setup.sh"
+                + " </dev/null >/dev/null 2>&1 &";
     }
 
-    /**
-     * adbd parents the shell that would run `stop adbd`, so stopping it takes
-     * that shell with it. `ctl.restart` was worse on the S731B: adbd stayed down
-     * and only a manual stop/start from a shell that is not adbd's child brought
-     * it back. So the restart runs in its own session, and it starts adbd a
-     * second time if the first start did not take.
-     */
-    static String restartScript() {
-        return "setsid /system/bin/sh -c \"sleep 1; stop adbd; sleep 2; start adbd;"
-                + " sleep 2; pidof adbd >/dev/null || start adbd\" </dev/null >/dev/null 2>&1 &";
+    static String setupLog() {
+        return "cat /data/local/tmp/tmg_setup.log 2>/dev/null";
     }
 }

@@ -1373,7 +1373,6 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                         ksuReady = true;
                         appendLog("[+] KernelSU root is live\n");
                         hardenParkedProcess();
-                        enableAdbTransport();
                     } else {
                         appendLog("[!] helper finished but su did not return uid=0\n");
                     }
@@ -1384,6 +1383,10 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                     appendLog(checks.text() + "\n");
                     detail = checks.oneLine();
                     ui.post(() -> showChecks(checks.text()));
+                    // After the checks, not before: the transport setup restarts
+                    // adbd on a boot that has no listener yet, and that kills
+                    // Shizuku, which is what the checks would otherwise run on.
+                    enableAdbTransport();
                 } else if (!alive) {
                     outcome = "vanished";
                     appendLog("[-] wr_timerfd disappeared before done after "
@@ -1866,36 +1869,18 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
         try {
             AdbKey key = AdbBridge.key(this);
-            String props = captureShell("su -c " + quote(AdbBridge.propScript()), 30_000L)
-                    .trim();
-            appendLog("[i] adb transport: "
-                    + (props.isEmpty() ? "no output" : props.replace('\n', ' ')) + "\n");
-            // The port may already answer (the property triggers a rebind on some
-            // firmware). Restart only when it does not, and let it come back
-            // before touching adb_keys: a line written before an adbd start does
-            // not survive it here.
+            // One detached script does the props, the restart and the key. It
+            // has to be detached because the restart kills Shizuku, which is
+            // the shell this call came through, so a second `su -c` afterwards
+            // would come back with "Shizuku is not running" and no key written.
+            captureShell("su -c " + quote(AdbBridge.setupScript(key)), 15_000L);
             AdbBridge.invalidate();
-            if (!AdbBridge.listening()) {
-                captureShell("su -c " + quote(AdbBridge.restartScript()), 10_000L);
-                for (int i = 0; i < 12 && !AdbBridge.listening(); i++) {
-                    try {
-                        Thread.sleep(800);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        break;
-                    }
-                }
-            }
-            String keys = captureShell("su -c " + quote(AdbBridge.keyScript(key)),
-                    30_000L).trim();
-            appendLog("[i] adb transport keys: "
-                    + (keys.isEmpty() ? "no output" : keys.replace('\n', ' ')) + "\n");
-            AdbBridge.invalidate();
-            // The restart sleeps 1 s, stops adbd, sleeps 2 s, starts it: adbd is
-            // unreachable for about 3 s and takes another second to bind, so
-            // the poll has to outlast that, not just retry a few times.
+            // The script stops adbd, waits for it, then writes the key: adbd is
+            // unreachable for about 4 s and takes another second to bind, so
+            // the poll has to outlast that, not just retry a few times. No shell
+            // calls in here: by now there may be nothing left to call.
             boolean up = false;
-            for (int i = 0; i < 10 && !up; i++) {
+            for (int i = 0; i < 25 && !up; i++) {
                 try {
                     Thread.sleep(800);
                 } catch (InterruptedException e) {
@@ -1906,8 +1891,10 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             }
             if (up) {
                 AdbBridge.setSetupDone(this, true);
+                String res = captureShell(AdbBridge.setupLog(), 5000L).trim();
                 appendLog("[+] adb shell on 127.0.0.1:" + AdbBridge.PORT
-                        + "; it stays up across reboots\n");
+                        + "; it stays up across reboots"
+                        + (res.isEmpty() ? "\n" : " (" + res.replace('\n', ' ') + ")\n"));
             } else {
                 appendLog("[!] adb shell did not answer yet; Shizuku stays in use\n");
             }
