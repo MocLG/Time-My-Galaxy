@@ -551,8 +551,11 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 diagnosticsButton, updateButton, repoButton, autoUpdateSwitch,
                 modulesSwitch, autoSoftRebootSwitch, autoRootSwitch);
         // 6.1 is the one place DirtyFrag never lands, so the switch is not just
-        // off there, it is greyed out and says why.
-        forceDirtyFragSwitch.setEnabled(!busy.get() && DfRoot.eligible(this));
+        // off there, it is greyed out and says why. refreshStatus also runs from
+        // onCreate before setup() inflates the views, so this cannot assume it.
+        if (forceDirtyFragSwitch != null) {
+            forceDirtyFragSwitch.setEnabled(!busy.get() && DfRoot.eligible(this));
+        }
         if (commandButton != null) {
             commandButton.setEnabled(!busy.get() && (granted || adb));
             checkButton.setEnabled(!busy.get() && (granted || adb));
