@@ -72,6 +72,11 @@ final class AutoRoot {
                             + "that does not report back usually means the phone rebooted "
                             + "during it. Turned off so it cannot loop.")
                     .apply();
+            // Turning the feature off is the whole point of the guard, so it has
+            // to be visible: nobody opens the app at boot, and a silent switch-off
+            // reads as "the run did nothing".
+            RunService.result(context, "Auto root turned itself off: the last run never "
+                    + "finished, so the phone may have rebooted during it.");
             RunService.stop(context);
             return;
         }

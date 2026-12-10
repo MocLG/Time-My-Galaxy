@@ -151,7 +151,12 @@ final class RunStore {
         String boot = bootId();
         boolean sameUuid = boot != null && boot.equals(plantBoot);
         long plantedEpoch = prefs.getLong(KEY_BOOT_EPOCH, 0);
-        boolean sameEpoch = plantedEpoch > 0
+        // The epoch window is only a fallback for a boot id that cannot be read.
+        // Trusting it while both ids are readable made a quick real reboot look
+        // like a soft one, which is exactly the case the bootloop guard exists
+        // to catch: the run is interrupted, the next boot within two minutes of
+        // the plant is called "same boot", and the guard never fires.
+        boolean sameEpoch = (boot == null || plantBoot == null) && plantedEpoch > 0
                 && Math.abs(bootEpoch() - plantedEpoch) <= BOOT_WINDOW_MS;
         if (!sameUuid && !sameEpoch) {
             return null;

@@ -258,6 +258,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         refreshVersionLine();
         refreshUpdateStatus();
         refreshStatus();
+        // The boot receiver can flip the switch while this screen is in the
+        // background; without this the old state stayed on screen.
+        refreshAutoRootNote();
         if (pager != null && pager.getCurrentItem() == 2) {
             rebuildHistory();
         }
