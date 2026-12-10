@@ -179,19 +179,29 @@ final class AdbBridge {
      * word splitting or globbing applies, and quoting it would collide with the
      * single quotes the whole script is wrapped in for su -c.
      */
-    static String enableScript(AdbKey key) {
-        String line = key.publicLine();
+    static String propScript() {
         return "setprop persist.adb.tcp.port " + PORT
                 + "; setprop service.adb.tcp.port " + PORT
-                + "; K=/data/misc/adb/adb_keys"
+                + "; echo port=$(getprop service.adb.tcp.port)"
+                + " persist=$(getprop persist.adb.tcp.port)";
+    }
+
+    /**
+     * The key half, run only once adbd is already up: an adb_keys line written
+     * before an adbd start does not survive it on the S731B, while a line
+     * written afterwards is picked up live, so the order matters.
+     */
+    static String keyScript(AdbKey key) {
+        String line = key.publicLine();
+        return "K=/data/misc/adb/adb_keys"
                 + "; mkdir -p /data/misc/adb"
                 + "; touch $K"
                 + "; grep -qxF " + line + " $K 2>/dev/null || echo " + line + " >> $K"
                 + "; chown system:shell $K 2>/dev/null"
                 + "; chmod 0640 $K 2>/dev/null"
                 + "; restorecon $K 2>/dev/null"
-                + "; echo port=$(getprop service.adb.tcp.port) persist=$(getprop persist.adb.tcp.port)"
-                + " keys=$(wc -l < $K 2>/dev/null)";
+                + "; echo keys=$(wc -l < $K 2>/dev/null)"
+                + " tmg=$(grep -c timemygalaxy $K 2>/dev/null)";
     }
 
     /**

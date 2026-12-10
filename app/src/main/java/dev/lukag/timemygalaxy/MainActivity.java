@@ -1866,11 +1866,30 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
         try {
             AdbKey key = AdbBridge.key(this);
-            String script = AdbBridge.enableScript(key);
-            String out = captureShell("su -c " + quote(script), 30_000L).trim();
+            String props = captureShell("su -c " + quote(AdbBridge.propScript()), 30_000L)
+                    .trim();
             appendLog("[i] adb transport: "
-                    + (out.isEmpty() ? "no output" : out.replace('\n', ' ')) + "\n");
-            captureShell("su -c " + quote(AdbBridge.restartScript()), 10_000L);
+                    + (props.isEmpty() ? "no output" : props.replace('\n', ' ')) + "\n");
+            // The port may already answer (the property triggers a rebind on some
+            // firmware). Restart only when it does not, and let it come back
+            // before touching adb_keys: a line written before an adbd start does
+            // not survive it here.
+            AdbBridge.invalidate();
+            if (!AdbBridge.listening()) {
+                captureShell("su -c " + quote(AdbBridge.restartScript()), 10_000L);
+                for (int i = 0; i < 12 && !AdbBridge.listening(); i++) {
+                    try {
+                        Thread.sleep(800);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }
+            String keys = captureShell("su -c " + quote(AdbBridge.keyScript(key)),
+                    30_000L).trim();
+            appendLog("[i] adb transport keys: "
+                    + (keys.isEmpty() ? "no output" : keys.replace('\n', ' ')) + "\n");
             AdbBridge.invalidate();
             // The restart sleeps 1 s, stops adbd, sleeps 2 s, starts it: adbd is
             // unreachable for about 3 s and takes another second to bind, so
