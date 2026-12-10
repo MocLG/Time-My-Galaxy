@@ -126,6 +126,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private MaterialSwitch providerSwitch;
     private MaterialSwitch modulesSwitch;
     private MaterialSwitch autoSoftRebootSwitch;
+    private MaterialSwitch forceDirtyFragSwitch;
     private MaterialSwitch autoRootSwitch;
     private TextView autoRootNote;
     private TextView providerNote;
@@ -383,6 +384,10 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             refreshAutoRootNote();
         });
         refreshAutoRootNote();
+        forceDirtyFragSwitch = view.findViewById(R.id.forceDirtyFragSwitch);
+        forceDirtyFragSwitch.setChecked(Options.forceDirtyFrag(this));
+        forceDirtyFragSwitch.setOnCheckedChangeListener((button, checked) ->
+                Options.setForceDirtyFrag(this, checked));
         providerNote = view.findViewById(R.id.providerNote);
 
         repairButton.setOnClickListener(v -> repairManager());
@@ -545,6 +550,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         setEnabled(!busy.get(), repairButton, buildsButton, systemUiButton, softRebootButton,
                 diagnosticsButton, updateButton, repoButton, autoUpdateSwitch,
                 modulesSwitch, autoSoftRebootSwitch, autoRootSwitch);
+        // 6.1 is the one place DirtyFrag never lands, so the switch is not just
+        // off there, it is greyed out and says why.
+        forceDirtyFragSwitch.setEnabled(!busy.get() && DfRoot.eligible(this));
         if (commandButton != null) {
             commandButton.setEnabled(!busy.get() && (granted || adb));
             checkButton.setEnabled(!busy.get() && (granted || adb));
@@ -1089,6 +1097,20 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         String blocked = RunStore.blockReason(this);
         if (blocked != null) {
             showLedgerDialog(blocked);
+            return;
+        }
+        if (Options.forceDirtyFrag(this) && DfRoot.eligible(this)) {
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle("Run DirtyFrag?")
+                    .setMessage("The DirtyFrag fallback is forced on in the settings, so "
+                            + "the firmware payload is skipped on this kernel ("
+                            + DfRoot.kernelRelease() + ").\n\n"
+                            + "It loads its own kernel module, stages ksud from "
+                            + Provider.SAMSUNG.label + ", and needs that manager pinned.\n\n"
+                            + "Run only on a device you own.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Run", (d, w) -> runDirtyFrag())
+                    .show();
             return;
         }
         resolvePayload(() -> {
@@ -2010,7 +2032,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             long startedAt = System.currentTimeMillis();
             RunService.start(this, "DirtyFrag");
             try {
-                appendLog("[*] firmware payload unavailable; trying the DirtyFrag fallback\n");
+                appendLog(Options.forceDirtyFrag(this)
+                        ? "[*] DirtyFrag forced in the settings; skipping the firmware payload\n"
+                        : "[*] firmware payload unavailable; trying the DirtyFrag fallback\n");
                 appendLog("[*] DirtyFrag needs " + Provider.SAMSUNG.label + " "
                         + Provider.SAMSUNG.versionName + " on this vendor\n");
                 try {

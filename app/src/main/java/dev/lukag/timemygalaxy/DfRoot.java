@@ -45,13 +45,12 @@ final class DfRoot {
     }
 
     /**
-     * The firmware payloads exist for the 6.1 boards, and DirtyFrag is weakest
-     * exactly there (the kernel often carries the mitigation by accident), so
-     * the fallback is offered only off 6.1.
+     * Off 6.1 only, forced or not: DirtyFrag does not land there at all, so
+     * offering it would just burn a boot that the firmware payload can still
+     * use. The force switch picks this path early; it does not widen it.
      */
     static boolean eligible(Context context) {
-        String release = kernelRelease();
-        return !release.startsWith("6.1");
+        return !kernelRelease().startsWith("6.1");
     }
 
     static boolean suPresent() {
@@ -73,7 +72,11 @@ final class DfRoot {
             return 2;
         }
         log.line("[i] fallback: DirtyFrag (CVE-2026-43284) on kernel " + kernelRelease() + "\n");
-        log.line("[i] the firmware payload has no offsets for this build\n");
+        if (Options.forceDirtyFrag(context)) {
+            log.line("[i] forced in the settings, so the firmware payload is skipped\n");
+        } else {
+            log.line("[i] the firmware payload has no offsets for this build\n");
+        }
         log.line("[i] app " + BuildConfig.VERSION_NAME + ", model " + Build.MODEL
                 + ", android " + Build.VERSION.RELEASE + ", patch "
                 + Build.VERSION.SECURITY_PATCH + "\n");

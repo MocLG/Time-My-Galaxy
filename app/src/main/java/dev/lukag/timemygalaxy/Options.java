@@ -9,6 +9,7 @@ final class Options {
     private static final String PREFS = "wroot-ui";
     private static final String PREF_DISABLE_MODULES = "disable-modules";
     private static final String PREF_SOFT_REBOOT = "auto-soft-reboot";
+    private static final String PREF_FORCE_DIRTYFRAG = "force-dirtyfrag";
 
     private Options() {
     }
@@ -27,6 +28,15 @@ final class Options {
 
     static void setSoftReboot(Context context, boolean value) {
         prefs(context).edit().putBoolean(PREF_SOFT_REBOOT, value).apply();
+    }
+
+    /** Offers the DirtyFrag path even where it would not be offered by default. */
+    static boolean forceDirtyFrag(Context context) {
+        return prefs(context).getBoolean(PREF_FORCE_DIRTYFRAG, false);
+    }
+
+    static void setForceDirtyFrag(Context context, boolean value) {
+        prefs(context).edit().putBoolean(PREF_FORCE_DIRTYFRAG, value).apply();
     }
 
     private static SharedPreferences prefs(Context context) {
