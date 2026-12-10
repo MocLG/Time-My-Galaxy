@@ -1,6 +1,6 @@
 # Time-My-Galaxy
 
-CVE-2026-98260 timerfd exploit and Shizuku launcher for Samsung devices.
+CVE-2026-98260 timerfd exploit with DirtyFrag support for Samsung devices.
 Payloads are keyed by the Samsung PDA string from
 `ro.build.version.incremental`.
 
