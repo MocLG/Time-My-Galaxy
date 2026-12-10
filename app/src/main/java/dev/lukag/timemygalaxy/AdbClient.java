@@ -28,8 +28,9 @@ final class AdbClient implements Closeable {
     private static final int AUTH_TOKEN = 1;
     private static final int AUTH_SIGNATURE = 2;
     private static final int AUTH_RSAPUBLICKEY = 3;
-    private static final int MAX_DATA = 256 * 1024;
-    private static final int VERSION = 0x01000000;
+    private static final int MAX_DATA = 1024 * 1024;
+    /** A_VERSION_SKIP_CHECKSUM: what adb advertises, so the zero checksum is fine. */
+    private static final int VERSION = 0x01000001;
 
     private final Socket socket;
     private final DataInputStream in;
@@ -116,16 +117,20 @@ final class AdbClient implements Closeable {
             } catch (SocketTimeoutException e) {
                 continue;
             }
-            if (packet.arg0 != local) {
+            // Device-to-host packets carry the device's stream id in arg0 and
+            // ours in arg1, the opposite of the host-to-device direction. The
+            // host's old check on arg0 dropped every reply, so a command that
+            // authenticated fine still timed out with no output at all.
+            if (packet.arg1 != local) {
                 continue;
             }
             if (packet.command == OKAY) {
                 if (remote < 0) {
-                    remote = packet.arg1;
+                    remote = packet.arg0;
                 }
             } else if (packet.command == WRTE) {
                 output.append(new String(packet.data, StandardCharsets.UTF_8));
-                send(OKAY, local, remote < 0 ? packet.arg1 : remote, new byte[0]);
+                send(OKAY, remote < 0 ? packet.arg0 : remote, local, new byte[0]);
             } else if (packet.command == CLSE) {
                 return output.toString();
             }
