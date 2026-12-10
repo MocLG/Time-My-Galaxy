@@ -1872,10 +1872,13 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                     + (out.isEmpty() ? "no output" : out.replace('\n', ' ')) + "\n");
             captureShell("su -c " + quote(AdbBridge.restartScript()), 10_000L);
             AdbBridge.invalidate();
+            // The restart sleeps 1 s, stops adbd, sleeps 2 s, starts it: adbd is
+            // unreachable for about 3 s and takes another second to bind, so
+            // the poll has to outlast that, not just retry a few times.
             boolean up = false;
-            for (int i = 0; i < 6 && !up; i++) {
+            for (int i = 0; i < 10 && !up; i++) {
                 try {
-                    Thread.sleep(700);
+                    Thread.sleep(800);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     break;

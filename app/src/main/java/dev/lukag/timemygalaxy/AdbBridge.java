@@ -195,12 +195,14 @@ final class AdbBridge {
     }
 
     /**
-     * adbd parents the shell that would run `stop adbd`, so it takes that shell
-     * down before `start adbd` can run: the daemon never comes back and the key
-     * is never re-read. `ctl.restart` asks init to do it instead, which does not
-     * depend on this shell surviving.
+     * adbd parents the shell that would run `stop adbd`, so stopping it takes
+     * that shell with it. `ctl.restart` was worse on the S731B: adbd stayed down
+     * and only a manual stop/start from a shell that is not adbd's child brought
+     * it back. So the restart runs in its own session, and it starts adbd a
+     * second time if the first start did not take.
      */
     static String restartScript() {
-        return "setprop ctl.restart adbd";
+        return "setsid /system/bin/sh -c \"sleep 1; stop adbd; sleep 2; start adbd;"
+                + " sleep 2; pidof adbd >/dev/null || start adbd\" </dev/null >/dev/null 2>&1 &";
     }
 }
