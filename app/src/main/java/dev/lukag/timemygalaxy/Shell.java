@@ -45,8 +45,12 @@ final class Shell {
 
     static Result capture(String command, long timeoutMs, String dir, Log log) {
         // The local adb shell gives the same uid 2000 without Shizuku, and it is
-        // the only transport that still works on a boot nobody unlocked.
-        if (adb()) {
+        // the only transport that still works on a boot nobody unlocked. That is
+        // why the failure backoff is ignored once Shizuku cannot serve either:
+        // one failed handshake right after boot must not leave the run with no
+        // shell at all for the next minute.
+        boolean viaAdb = adb() || (!ShizukuBridge.isGranted() && AdbBridge.listening());
+        if (viaAdb) {
             try {
                 String wrapped = dir == null || dir.isEmpty() ? command
                         : "cd " + ShizukuBridge.shellQuote(dir) + " 2>/dev/null; " + command;

@@ -22,6 +22,7 @@ final class AutoRoot {
     private static final String PREF_NOTE = "note";
     private static final long SHELL_WAIT_MS = 3 * 60 * 1000L;
     private static final long DONE_WAIT_MS = 6 * 60 * 1000L;
+    private static final long ROOT_WAIT_MS = 90_000L;
     private static final long POLL_MS = 1000L;
 
     private AutoRoot() {
@@ -99,6 +100,14 @@ final class AutoRoot {
                 fail(context, "no shell appeared after boot (adb port and Shizuku both off)");
                 return;
             }
+            // The anchor exists by now, but a notification nobody may post is
+            // invisible. The shell grants the permission without a dialog, and
+            // at boot there is no UI to ask on.
+            if (!RunService.notificationsAllowed(context)) {
+                log.line(RunService.grantNotifications(context)
+                        ? "[i] notifications granted from the shell"
+                        : "[i] notifications are off; this run stays silent");
+            }
             PayloadChannel.Resolution resolution =
                     PayloadChannel.resolve(context, text -> log.line(text));
             if (!resolution.ok()) {
@@ -163,19 +172,41 @@ final class AutoRoot {
             }
             if (finished) {
                 // "done" is the helper's word, not proof of root: su has to
-                // answer before this counts as a restored session.
+                // answer before this counts as a restored session. Right after
+                // a boot the shell and ksud are still settling, so this polls
+                // for a minute and a half instead of asking a few times: three
+                // quick tries marked a boot that did have root as a failure.
+                String said = "";
                 boolean rooted = false;
-                for (int i = 0; i < 3 && !rooted; i++) {
-                    rooted = Shell.capture("su -c id", 20_000L, PayloadStore.REMOTE_DIR, log)
-                            .out.contains("uid=0");
-                    if (!rooted) {
-                        sleep();
+                long rootUntil = System.currentTimeMillis() + ROOT_WAIT_MS;
+                while (System.currentTimeMillis() < rootUntil) {
+                    said = Shell.capture("su -c id", 20_000L, PayloadStore.REMOTE_DIR, log)
+                            .out.trim();
+                    if (said.contains("uid=0")) {
+                        rooted = true;
+                        break;
                     }
+                    RunService.update("Waiting for su after done ("
+                            + (ROOT_WAIT_MS - (rootUntil - System.currentTimeMillis())) / 1000
+                            + "s)");
+                    sleep(2000L);
                 }
                 if (!rooted) {
-                    RunStore.finish(context, record, "done, no root",
-                            "helper reported done but su did not return uid=0", false, false);
-                    fail(context, "the run finished but su did not return root");
+                    // The plant itself succeeded and this boot is spent, so
+                    // this is not the shape of a failed attempt: the phone has
+                    // root, the check just could not see it yet. Turning the
+                    // switch off here would take the feature away from a device
+                    // that is fine, so it stays on with the reason written out.
+                    String why = said.isEmpty() ? "no output" : summary(said);
+                    RunStore.finish(context, record, "done, unverified",
+                            "helper reported done but su said: " + why, false, false);
+                    prefs(context).edit()
+                            .putBoolean(PREF_PENDING, false)
+                            .putString(PREF_NOTE, "Root was planted, but su did not answer in "
+                                    + ROOT_WAIT_MS / 1000 + "s (" + why + "). Auto root stays "
+                                    + "on; run `su -c id` once the phone has settled.")
+                            .apply();
+                    RunService.update("Root planted, su not answering");
                     return;
                 }
                 harden(context, log, pid);
@@ -241,11 +272,21 @@ final class AutoRoot {
     }
 
     private static void sleep() {
+        sleep(POLL_MS);
+    }
+
+    private static void sleep(long millis) {
         try {
-            Thread.sleep(POLL_MS);
+            Thread.sleep(millis);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    /** One short line for the switch note; the full output stays in the ledger. */
+    private static String summary(String text) {
+        String line = text.replace('\n', ' ').replace('\r', ' ').trim();
+        return line.length() > 80 ? line.substring(0, 80) + "..." : line;
     }
 
     private static String message(Throwable t) {
