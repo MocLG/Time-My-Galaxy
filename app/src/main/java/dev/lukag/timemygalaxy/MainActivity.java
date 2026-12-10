@@ -77,6 +77,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private static final int LOG_LIMIT = 150_000;
     private static final String UI_PREFS = "wroot-ui";
     private static final String PREF_DARK = "dark";
+    private static final String PREF_DISABLE_MODULES = "disable-modules";
+    private static final String PREF_SOFT_REBOOT = "auto-soft-reboot";
     private static final String LOAD_LOG = PayloadStore.REMOTE_DIR + "/wr_load.log";
     private static final String EXEC_LOG = PayloadStore.REMOTE_DIR + "/wr_exec.log";
     private static final String RUN_LOG = PayloadStore.REMOTE_DIR + "/run.log";
@@ -124,6 +126,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private TextView commandOutput;
     private MaterialSwitch darkSwitch;
     private MaterialSwitch providerSwitch;
+    private MaterialSwitch modulesSwitch;
+    private MaterialSwitch autoSoftRebootSwitch;
     private TextView providerNote;
     private Button customButton;
     private Button customClearButton;
@@ -148,6 +152,10 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private boolean followLogs = true;
     private boolean autoRequested;
     private int ansiDefaultColor = 0xFFF0F0F0;
+
+    private boolean prefBool(String key) {
+        return getSharedPreferences(UI_PREFS, MODE_PRIVATE).getBoolean(key, false);
+    }
 
     private boolean isDarkEnabled() {
         SharedPreferences prefs = getSharedPreferences(UI_PREFS, MODE_PRIVATE);
@@ -343,6 +351,16 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         checkButton = view.findViewById(R.id.checkButton);
         darkSwitch = view.findViewById(R.id.darkSwitch);
         providerSwitch = view.findViewById(R.id.providerSwitch);
+        modulesSwitch = view.findViewById(R.id.modulesSwitch);
+        autoSoftRebootSwitch = view.findViewById(R.id.autoSoftRebootSwitch);
+        modulesSwitch.setChecked(prefBool(PREF_DISABLE_MODULES));
+        autoSoftRebootSwitch.setChecked(prefBool(PREF_SOFT_REBOOT));
+        modulesSwitch.setOnCheckedChangeListener((button, checked) ->
+                getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit()
+                        .putBoolean(PREF_DISABLE_MODULES, checked).apply());
+        autoSoftRebootSwitch.setOnCheckedChangeListener((button, checked) ->
+                getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit()
+                        .putBoolean(PREF_SOFT_REBOOT, checked).apply());
         providerNote = view.findViewById(R.id.providerNote);
 
         repairButton.setOnClickListener(v -> repairManager());
@@ -486,7 +504,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             copyButton.setEnabled(logBuffer.length() > 0);
         }
         setEnabled(!busy.get(), repairButton, buildsButton, systemUiButton, softRebootButton,
-                diagnosticsButton, updateButton, repoButton, autoUpdateSwitch);
+                diagnosticsButton, updateButton, repoButton, autoUpdateSwitch,
+                modulesSwitch, autoSoftRebootSwitch);
         if (commandButton != null) {
             commandButton.setEnabled(!busy.get() && granted);
             checkButton.setEnabled(!busy.get() && granted);
@@ -1112,6 +1131,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 appendLog("[*] staging payload " + current.build + " (" + run.label
                         + ") before running\n");
                 PayloadStore.stageAll(current.dir, current.build, run, this);
+                PayloadStore.writeOpts(prefBool(PREF_DISABLE_MODULES),
+                        prefBool(PREF_SOFT_REBOOT), this);
 
                 String parked = readPidOrNull();
                 if (parked == null) {

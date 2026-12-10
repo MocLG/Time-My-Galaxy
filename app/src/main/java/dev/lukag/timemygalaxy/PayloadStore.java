@@ -31,6 +31,7 @@ final class PayloadStore {
     static final String REMOTE_DIR = "/data/local/tmp/wr";
     static final String REMOTE_KSUD = REMOTE_DIR + "/ksud";
     static final String PROVIDER_REMOTE = REMOTE_DIR + "/provider";
+    static final String OPTS_REMOTE = REMOTE_DIR + "/opts";
 
     /** Required in every bundle, whichever provider is selected. */
     static final String[] FILES = {"wr_timerfd", "wr_exec", "ksud"};
@@ -101,6 +102,21 @@ final class PayloadStore {
         }
 
         writeProvider(provider, log);
+    }
+
+    /**
+     * Run options the helper reads before it acts. Rewritten for every run, so
+     * a leftover file can never disable modules or reboot the phone on its own.
+     */
+    static void writeOpts(boolean disableModules, boolean softReboot, Log log)
+            throws Exception {
+        String body = "# Time My Galaxy run options\n"
+                + "disable_modules=" + (disableModules ? 1 : 0) + "\n"
+                + "soft_reboot=" + (softReboot ? 1 : 0) + "\n";
+        ShizukuBridge.writeFile(OPTS_REMOTE, "644",
+                new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
+        log.line("[i] options: modules " + (disableModules ? "disabled" : "untouched")
+                + ", soft reboot " + (softReboot ? "after root" : "off"));
     }
 
     /** The helper reads this to pick the late-load arguments and manager package. */
