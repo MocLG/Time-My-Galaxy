@@ -95,6 +95,8 @@ final class RunChecks {
         rows.add(new Row(!moduleList.isEmpty() && !moduleList.startsWith("ls: "),
                 "modules", moduleList.isEmpty() ? "none" : moduleList));
 
+        // Strict on purpose: the payload's ksud loads its own kernelsu.ko, and
+        // the manager has to be the build that speaks to that kernel module.
         boolean managerOk = manager.contains("versionCode:" + code)
                 || manager.contains("versionCode=" + code);
         rows.add(new Row(managerOk, "manager", firstLine(manager)));

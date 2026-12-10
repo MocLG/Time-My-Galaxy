@@ -1990,6 +1990,20 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             RunService.start(this, "DirtyFrag");
             try {
                 appendLog("[*] firmware payload unavailable; trying the DirtyFrag fallback\n");
+                appendLog("[*] DirtyFrag needs " + Provider.SAMSUNG.label + " "
+                        + Provider.SAMSUNG.versionName + " on this vendor\n");
+                try {
+                    ManagerPin.Result pin = ManagerPin.ensure(getFilesDir(), Provider.SAMSUNG,
+                            (command, timeoutMs) ->
+                                    captureShell(command, timeoutMs, "/data/local/tmp"),
+                            text -> appendLog(text + "\n"));
+                    if (!pin.pinned) {
+                        appendLog("[!] manager: " + Provider.SAMSUNG.label
+                                + " is not in place; DirtyFrag may still refuse\n");
+                    }
+                } catch (Throwable t) {
+                    appendLog("[!] manager: step failed: " + message(t) + "\n");
+                }
                 int code = DfRoot.run(this, text -> appendLog(text));
                 appendLog("[i] DirtyFrag exit " + code + " after "
                         + (System.currentTimeMillis() - startedAt) / 1000 + "s\n");

@@ -12,6 +12,7 @@ final class Provider {
     static final String PREF = "provider";
     static final String LEGACY_ID = "kernelsu";
     static final String NEXT_ID = "kernelsu-next";
+    static final String SAMSUNG_ID = "kernelsu-samsung";
 
     final String id;
     final String label;
@@ -62,8 +63,28 @@ final class Provider {
             "774a5511f7034a4930e881114e202319cbdc34c5aaaa5c7c6b6d2902364e4c58",
             16_682_167L);
 
+    /**
+     * diabl0w's Samsung fork. Same package id as stock KernelSU, so the two
+     * replace each other; it is the manager DirtyFrag requires on Samsung
+     * because it is the one that ships a libksud.so for these kernels.
+     */
+    static final Provider SAMSUNG = new Provider(
+            SAMSUNG_ID, "KernelSU (Samsung)", "me.weishu.kernelsu", 32687L, "samsung-v2.2",
+            "2.2", "ksud", "--ephemeral --allow-shell",
+            "KernelSU_samsung-v2.2_32687-release.apk",
+            "https://github.com/diabl0w/KernelSU/releases/download/samsung-v2.2/"
+                    + "KernelSU_samsung-v2.2_32687-release.apk",
+            "761dffad54ae080a4977971db7b04e2fc65c2d9b5e2336accca4a85661290a69",
+            7_607_475L);
+
     static Provider of(String id) {
-        return NEXT_ID.equals(id) ? NEXT : LEGACY;
+        if (NEXT_ID.equals(id)) {
+            return NEXT;
+        }
+        if (SAMSUNG_ID.equals(id)) {
+            return SAMSUNG;
+        }
+        return LEGACY;
     }
 
     static Provider selected(Context context) {
@@ -79,5 +100,9 @@ final class Provider {
 
     boolean isNext() {
         return NEXT_ID.equals(id);
+    }
+
+    boolean isSamsung() {
+        return SAMSUNG_ID.equals(id);
     }
 }

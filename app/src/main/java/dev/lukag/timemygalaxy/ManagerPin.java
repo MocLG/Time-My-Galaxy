@@ -160,20 +160,27 @@ final class ManagerPin {
      * same su path and module tree. Best effort, never fails the pin.
      */
     private static void removeOther(Provider provider, Shell shell, Log log) {
-        Provider other = provider.isNext() ? Provider.LEGACY : Provider.NEXT;
-        String path = shell.run("pm path " + other.packageName + " 2>/dev/null", 30_000L);
-        if (path == null || !path.contains("package:")) {
-            return;
-        }
-        log.line("[*] manager: removing " + other.label + " ("
-                + other.packageName + ")");
-        String out = shell.run("timeout 60 pm uninstall --user 0 "
-                + other.packageName + " 2>&1", 70_000L);
-        if (out.contains("Success")) {
-            log.line("[+] manager: removed " + other.label);
-        } else {
-            log.line("[!] manager: could not remove " + other.label + ": "
-                    + oneLine(out) + " (continuing)");
+        Provider[] all = {Provider.LEGACY, Provider.NEXT, Provider.SAMSUNG};
+        for (Provider other : all) {
+            // The Samsung fork shares its package with stock KernelSU, so it is
+            // already gone when this ran: the install above replaced it.
+            if (other.packageName.equals(provider.packageName)) {
+                continue;
+            }
+            String path = shell.run("pm path " + other.packageName + " 2>/dev/null", 30_000L);
+            if (path == null || !path.contains("package:")) {
+                continue;
+            }
+            log.line("[*] manager: removing " + other.label + " ("
+                    + other.packageName + ")");
+            String out = shell.run("timeout 60 pm uninstall --user 0 "
+                    + other.packageName + " 2>&1", 70_000L);
+            if (out.contains("Success")) {
+                log.line("[+] manager: removed " + other.label);
+            } else {
+                log.line("[!] manager: could not remove " + other.label + ": "
+                        + oneLine(out) + " (continuing)");
+            }
         }
     }
 

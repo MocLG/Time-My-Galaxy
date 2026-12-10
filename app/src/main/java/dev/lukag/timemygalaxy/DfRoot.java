@@ -85,7 +85,9 @@ final class DfRoot {
             return 2;
         }
 
-        String suManagerPackage = Provider.selected(context).packageName;
+        // DirtyFrag stages ksud from the manager, and on Samsung that is
+        // required to be diabl0w's fork, which the caller has just pinned.
+        String suManagerPackage = Provider.SAMSUNG.packageName;
         android.content.pm.ApplicationInfo manager;
         try {
             manager = context.getPackageManager().getApplicationInfo(suManagerPackage, 0);
