@@ -4,10 +4,11 @@ CVE-2026-98260 timerfd exploit and Shizuku launcher for Samsung devices.
 Payloads are keyed by the Samsung PDA string from
 `ro.build.version.incremental`.
 
-The exploit runs as the Android shell user (uid 2000) through Shizuku and
-loads the selected provider, KernelSU 3.2.5 (`me.weishu.kernelsu`) or
-KernelSU-Next 3.4.2 (`com.rifsxd.ksunext`). It never runs inside the app
-sandbox.
+The exploit runs as the Android shell user (uid 2000) and loads the selected
+provider, KernelSU 3.2.5 (`me.weishu.kernelsu`) or KernelSU-Next 3.4.2
+(`com.rifsxd.ksunext`). It never runs inside the app sandbox. The shell comes
+from the app's own adb port when that is set up, and from Shizuku otherwise, so
+only the first run on a device needs Shizuku.
 
 Payloads are not bundled in the APK and are not needed to build it. On first
 use the app downloads the signed bundle for the running build and keeps it for
@@ -96,6 +97,10 @@ flag is set only after a run succeeds on that firmware.
 4. Wait for `done`. The app then shows **Root checks** (root, ksud, modules,
    manager) and saves the run to **History** (last 30 runs).
 
+From the second run on, Shizuku does not have to be running at all, not even
+after a reboot: staging, the plant, and every root command go over the app's
+adb shell. The log names the transport it actually uses.
+
 One plant per boot. Run is disabled until a real reboot. A soft reboot does not
 clear the ledger.
 
@@ -168,7 +173,8 @@ Four switches on Tools decide what a run does beyond planting:
 - **Auto root after reboot** runs the exploit again after a real reboot. It
   never fires after a soft reboot, and it turns itself off when a boot arrives
   with a run still pending, so an interrupted boot cannot bootloop the phone.
-  It proves root with `su -c id` before recording success.
+  It proves root with `su -c id` before recording success. It plants over the
+  adb shell, so it does not need Shizuku to be started once the reboot is done.
 - **Force the DirtyFrag fallback** makes Run use the fallback before payload
   resolution, so a verified or untested payload is skipped. It is greyed out on
   6.1 kernels, where DirtyFrag does not work at all.
@@ -181,11 +187,21 @@ because adbd parents the shell that would otherwise stop it. From then on every
 root command goes over that shell and Shizuku is only the fallback. The port is
 `persist.adb.tcp.port`, so it survives reboots.
 
+The adb shell carries the whole run, not just the tools: the payload is staged
+and planted over it. The app cannot write `/data/local/tmp` itself, so it copies
+each staged file to its external files directory first, which uid 2000 can read,
+and the shell copies it the rest of the way. That is one plain `cp` per file
+instead of a byte pipe, so a boot with no Shizuku can plant normally, and the
+byte digests are still verified after each copy.
+
+Tapping the transport chip re-probes the port. It reports the adb shell when it
+answers and only asks for Shizuku when nothing does.
+
 ## Process lifetime
 
-The exploit is detached from Shizuku and survives closing the app, restarting
-Shizuku, or force-stopping it. It is still killable by `SIGKILL`, root, LMKD,
-or reboot. Because a killed parked run would panic the kernel, after `done`
+The exploit is detached from the shell that planted it and survives closing the
+app, restarting or stopping Shizuku, or force-stopping the app. It is still
+killable by `SIGKILL`, root, LMKD, or reboot. Because a killed parked run would panic the kernel, after `done`
 the app clears `panic_on_oops` and sets `oom_score_adj` to `-1000`. There is no
 kill button: reboot is the only safe cleanup, and each boot allows one plant.
 
