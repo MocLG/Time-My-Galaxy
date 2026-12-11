@@ -135,6 +135,10 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private TextView historyEmpty;
     private Button clearHistoryButton;
 
+    private MaterialCardView languageCard;
+    private TextView languageValue;
+    private Button languageButton;
+
     private volatile Process tailProcess;
     private volatile boolean tailPolling;
     private boolean notificationsAsked;
@@ -415,6 +419,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         autoSoftRebootSwitch = view.findViewById(R.id.autoSoftRebootSwitch);
         autoRootSwitch = view.findViewById(R.id.autoRootSwitch);
         autoRootNote = view.findViewById(R.id.autoRootNote);
+        languageCard = view.findViewById(R.id.languageCard);
+        languageValue = view.findViewById(R.id.languageValue);
+        languageButton = view.findViewById(R.id.languageButton);
         modulesSwitch.setChecked(Options.disableModules(this));
         autoSoftRebootSwitch.setChecked(Options.softReboot(this));
         autoRootSwitch.setChecked(AutoRoot.enabled(this));
@@ -469,6 +476,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             return false;
         });
 
+        refreshLanguageValue();
+        languageButton.setOnClickListener(v -> showLanguageDialog());
+
         darkSwitch.setChecked(darkTheme);
         darkSwitch.setOnCheckedChangeListener((button, checked) -> {
             getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit()
@@ -489,11 +499,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 providerSwitch.setChecked(false);
                 providerSync = false;
                 new MaterialAlertDialogBuilder(this)
-                        .setTitle("KernelSU-Next not in this payload")
-                        .setMessage("The loaded payload does not carry ksud-next. "
-                                + "Refresh the payload (tap the build chip) or update "
-                                + "the app first.")
-                        .setPositiveButton("OK", null)
+                        .setTitle(R.string.provider_missing_title)
+                        .setMessage(R.string.provider_missing_message)
+                        .setPositiveButton(R.string.ok, null)
                         .show();
                 return;
             }
@@ -504,15 +512,52 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             checkStaged();
         });
 
-        aboutText.setText("Time My Galaxy " + BuildConfig.VERSION_NAME
-                + " (" + BuildConfig.VERSION_CODE + ")\nCommit " + BuildConfig.GIT_COMMIT
-                + "\n" + BuildConfig.REPO_URL);
+        aboutText.setText(getString(R.string.about_text, BuildConfig.VERSION_NAME,
+                BuildConfig.VERSION_CODE, BuildConfig.GIT_COMMIT, BuildConfig.REPO_URL));
         refreshManagerStatus();
         refreshDeviceInfo();
         refreshUpdateStatus();
         if (pager != null && pager.getCurrentItem() == 1) {
             refreshDownloadMode();
         }
+    }
+
+    private void refreshLanguageValue() {
+        if (languageValue != null) {
+            languageValue.setText(LocaleHelper.getDisplayName(this));
+        }
+    }
+
+    private void showLanguageDialog() {
+        if (busy.get()) {
+            return; // Gated while a run is in progress (setApplicationLocales recreates the activity)
+        }
+        String[] locales = {
+                LocaleHelper.TAG_SYSTEM,
+                LocaleHelper.TAG_ENGLISH,
+                LocaleHelper.TAG_PORTUGUESE
+        };
+        String[] labels = {
+                getString(R.string.language_system),
+                getString(R.string.language_en),
+                getString(R.string.language_pt)
+        };
+        String current = LocaleHelper.getSelectedTag();
+        int checked = 0;
+        for (int i = 0; i < locales.length; i++) {
+            if (locales[i].equals(current)) {
+                checked = i;
+                break;
+            }
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.pref_language)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    LocaleHelper.setLocale(locales[which]);
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void bindHistoryPage(View view) {
@@ -550,21 +595,27 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         boolean dirtyFragOnly = !hasPayload && DfRoot.eligible(this);
 
         if (shizukuChip != null) {
-            shizukuChip.setText(adb ? "● adb shell ·" + AdbBridge.PORT
-                    : "● " + (running
-                            ? (granted ? "Shizuku ready" : "Shizuku permission")
-                            : "Shizuku off"));
+            shizukuChip.setText(adb ? getString(R.string.shizuku_chip_adb, AdbBridge.PORT)
+                    : getString(running
+                            ? (granted ? R.string.shizuku_chip_shizuku_ready
+                                    : R.string.shizuku_chip_shizuku_permission)
+                            : R.string.shizuku_chip_shizuku_off));
         }
         if (buildChip != null) {
-            buildChip.setText(hasPayload
-                    ? "● " + target.build + (target.custom ? " · custom"
-                            : target.verified ? "" : " · untested")
-                    : "● No payload");
+            if (!hasPayload) {
+                buildChip.setText(R.string.build_chip_none);
+            } else if (target.custom) {
+                buildChip.setText(getString(R.string.build_chip_custom, target.build));
+            } else if (target.verified) {
+                buildChip.setText(getString(R.string.build_chip_ready, target.build));
+            } else {
+                buildChip.setText(getString(R.string.build_chip_untested, target.build));
+            }
         }
         Provider custom = customProvider;
         if (customStatus != null) {
             customStatus.setText(customTarget == null || custom == null ? ""
-                    : "Custom: " + customTarget.build + " · " + custom.versionName);
+                    : getString(R.string.custom_status, customTarget.build, custom.versionName));
         }
         if (customClearButton != null) {
             customClearButton.setVisibility(customTarget == null ? View.GONE : View.VISIBLE);
@@ -598,7 +649,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
         setEnabled(!busy.get(), repairButton, buildsButton, systemUiButton, softRebootButton,
                 diagnosticsButton, updateButton, repoButton, autoUpdateSwitch,
-                modulesSwitch, autoSoftRebootSwitch, autoRootSwitch);
+                modulesSwitch, autoSoftRebootSwitch, autoRootSwitch, languageButton);
         // 6.1 is the one place DirtyFrag never lands, so the switch is not just
         // off there, it is greyed out and says why. refreshStatus also runs from
         // onCreate before setup() inflates the views, so this cannot assume it.
@@ -614,6 +665,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
         if (darkSwitch != null) {
             darkSwitch.setEnabled(!busy.get());
+        }
+        if (languageCard != null) {
+            languageCard.setEnabled(!busy.get());
         }
     }
 
@@ -658,13 +712,13 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (downloadStatus == null || busy.get() || !d2Reading.compareAndSet(false, true)) {
             return;
         }
-        downloadStatus.setText("Checking…");
+        downloadStatus.setText(R.string.download_status_checking);
         executor.execute(() -> {
             DownloadMode.Status status = DownloadMode.read(this);
             d2Reading.set(false);
             ui.post(() -> {
                 if (downloadStatus != null) {
-                    downloadStatus.setText(status.text());
+                    downloadStatus.setText(status.text(this));
                 }
             });
         });
@@ -679,19 +733,10 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             return;
         }
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Authorize download mode?")
-                .setMessage("Sets the DMC authorization byte in Samsung's vault so the "
-                        + "bootloader does not answer Download Mode with the D2 error.\n\n"
-                        + "When it succeeds, power the phone off and go straight to "
-                        + "Download Mode. Android restores the original bytes while it "
-                        + "starts, so holding off the reboot keeps the authorization. "
-                        + "Authorize again before each attempt.\n\n"
-                        + "Only that one byte changes, so the worst case is Download Mode "
-                        + "still refusing. Nothing else in the record is touched.\n\n"
-                        + "This is an undocumented Samsung interface. It may not work on "
-                        + "every firmware, and it does not unlock the bootloader.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Authorize", (dialog, which) -> applyDownloadMode())
+                .setTitle(R.string.confirm_dm_title)
+                .setMessage(R.string.confirm_dm_message)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.confirm_dm_positive, (dialog, which) -> applyDownloadMode())
                 .show();
     }
 
@@ -705,13 +750,13 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 appendLog("[*] download mode: requesting authorization\n");
                 DownloadMode.Status status = DownloadMode.authorize(this);
                 appendLog((status.authorized() ? "[+] " : "[!] ")
-                        + "download mode: " + status.text() + "\n");
+                        + "download mode: " + status.text(this) + "\n");
                 if (status.authorized()) {
                     appendLog("[*] power off, then go straight to Download Mode\n");
                 }
                 ui.post(() -> {
                     if (downloadStatus != null) {
-                        downloadStatus.setText(status.text());
+                        downloadStatus.setText(status.text(this));
                     }
                 });
             } finally {
@@ -726,17 +771,15 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
         UpdateCheck.Latest latest = UpdateCheck.cached(this);
         if (latest == null) {
-            updateStatus.setText("Not checked yet");
+            updateStatus.setText(R.string.update_status_not_checked);
             return;
         }
-        StringBuilder text = new StringBuilder(latest.tag)
-                .append(" · checked ").append(RunStore.time(latest.checkedAt));
-        if (UpdateCheck.isNewer(latest.tag)) {
-            text.append(" · update available");
-        } else {
-            text.append(" · up to date");
-        }
-        updateStatus.setText(text.toString());
+        String text = getString(R.string.update_status_checked,
+                latest.tag, RunStore.time(latest.checkedAt))
+                + getString(UpdateCheck.isNewer(latest.tag)
+                        ? R.string.update_status_available
+                        : R.string.update_status_up_to_date);
+        updateStatus.setText(text);
     }
 
     private void refreshVersionLine() {
@@ -760,7 +803,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (latest != null && UpdateCheck.isNewer(latest.tag)) {
             line.append(" · ");
             start = line.length();
-            line.append("update ").append(latest.tag);
+            line.append(getString(R.string.version_line_update, latest.tag));
             addLink(line, start, line.length(), latest.url);
         }
         versionLine.setText(line);
@@ -1009,9 +1052,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             } catch (Throwable t) {
                 appendLog("[-] custom: " + message(t) + "\n");
                 ui.post(() -> new MaterialAlertDialogBuilder(this)
-                        .setTitle("Custom payload rejected")
+                        .setTitle(R.string.custom_rejected_title)
                         .setMessage(message(t))
-                        .setPositiveButton("OK", null)
+                        .setPositiveButton(R.string.ok, null)
                         .show());
             } finally {
                 setBusy(false);
@@ -1039,12 +1082,10 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
 
     private void showCustomLoadedDialog(CustomPayload.Loaded loaded) {
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Custom payload loaded")
-                .setMessage(loaded.target.label() + "\n" + CustomPayload.describe(loaded)
-                        + "\n\nIt is used for one plant and then deleted. Nothing about "
-                        + "it is verified: a kernel that does not match this firmware "
-                        + "can panic the phone.")
-                .setPositiveButton("OK", null)
+                .setTitle(R.string.custom_loaded_title)
+                .setMessage(getString(R.string.custom_loaded_message,
+                        loaded.target.label(), CustomPayload.describe(loaded)))
+                .setPositiveButton(R.string.ok, null)
                 .show();
     }
 
@@ -1057,11 +1098,10 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             return;
         }
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Discard the custom payload?")
-                .setMessage("Deletes the extracted bundle from app storage and goes back "
-                        + "to the downloaded payload for this firmware.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Discard", (d, w) -> clearCustom())
+                .setTitle(R.string.confirm_clear_custom_title)
+                .setMessage(R.string.confirm_clear_custom_message)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.discard_action, (d, w) -> clearCustom())
                 .show();
     }
 
@@ -1108,14 +1148,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private void requestShizuku() {
         if (!ShizukuBridge.isRunning()) {
             new MaterialAlertDialogBuilder(this)
-                    .setTitle("Shizuku is not running")
-                    .setMessage("Start Shizuku as the shell user first.\n\n"
-                            + "Without a PC: pair through Shizuku's on-device wireless "
-                            + "debugging flow and start the service. With a PC: run\n"
-                            + "adb shell sh /storage/emulated/0/Android/data/"
-                            + "moe.shizuku.privileged.api/start.sh\n\n"
-                            + "The exploit always runs as uid 2000, never in the app sandbox.")
-                    .setPositiveButton("OK", null)
+                    .setTitle(R.string.shizuku_not_running_title)
+                    .setMessage(R.string.shizuku_not_running_message)
+                    .setPositiveButton(R.string.ok, null)
                     .show();
             return;
         }
@@ -1140,14 +1175,11 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             }
             if (!current.verified) {
                 new MaterialAlertDialogBuilder(this)
-                        .setTitle("Untested payload")
-                        .setMessage("Payload " + current.build + " is not verified on this "
-                                + "firmware.\n\n"
-                                + "Staging copies it into " + PayloadStore.REMOTE_DIR
-                                + " and may not match the running kernel. Continue only if "
-                                + "you built it for this exact build.")
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Stage anyway", (d, w) -> stageNow(current))
+                        .setTitle(R.string.untested_payload_title)
+                        .setMessage(getString(R.string.untested_payload_message,
+                                current.build, PayloadStore.REMOTE_DIR))
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.stage_anyway, (d, w) -> stageNow(current))
                         .show();
                 return;
             }
@@ -1182,15 +1214,11 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
         if (Options.forceDirtyFrag(this) && DfRoot.eligible(this)) {
             new MaterialAlertDialogBuilder(this)
-                    .setTitle("Run DirtyFrag?")
-                    .setMessage("The DirtyFrag fallback is forced on in the settings, so "
-                            + "the firmware payload is skipped on this kernel ("
-                            + DfRoot.kernelRelease() + ").\n\n"
-                            + "It loads its own kernel module, stages ksud from "
-                            + Provider.SAMSUNG.label + ", and needs that manager pinned.\n\n"
-                            + "Run only on a device you own.")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Run", (d, w) -> runDirtyFrag())
+                    .setTitle(R.string.confirm_dirtyfrag_title)
+                    .setMessage(getString(R.string.confirm_dirtyfrag_message,
+                            DfRoot.kernelRelease(), Provider.SAMSUNG.label))
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.run_action, (d, w) -> runDirtyFrag())
                     .show();
             return;
         }
@@ -1201,28 +1229,22 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 return;
             }
             Provider run = activeProvider();
-            String untested = current.verified ? "" : "\n\n"
-                    + "WARNING: payload " + current.build + " is NOT verified on this "
-                    + "firmware. An untested build can panic the kernel.";
+            StringBuilder msg = new StringBuilder(getString(R.string.confirm_run_message_body,
+                    current.build, current.describe(), run.label, run.versionName));
+            if (!current.verified) {
+                msg.append(getString(R.string.confirm_run_untested_warning, current.build));
+            }
             if (current.custom) {
-                untested += "\n\nThis bundle was supplied by you, not the signed channel. "
-                        + "It runs once and is then deleted.";
+                msg.append(getString(R.string.confirm_run_custom_warning));
             }
             new MaterialAlertDialogBuilder(this)
-                    .setTitle(current.custom ? "Run the custom payload?"
-                            : current.verified ? "Run the exploit?"
-                            : "Run the UNTESTED exploit?")
-                    .setMessage("Target " + current.build + " (" + current.describe() + ").\n\n"
-                            + "Provider " + run.label + " (" + run.versionName + ").\n\n"
-                            + "Stages the payload, then runs wr_timerfd as uid 2000 (Shizuku shell).\n\n"
-                            + "- One plant per boot. If this boot already ran it, reboot first.\n"
-                            + "- Takes roughly 10-60 s. Keep the screen on and leave the phone alone.\n"
-                            + "- On success the process parks forever and must not be killed.\n"
-                            + "- A failed plant also needs a reboot, and either can panic the kernel.\n\n"
-                            + "Run only on a device you own." + untested)
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton(current.verified ? "Run" : "Run anyway", (d, w) ->
-                            executeExploit())
+                    .setTitle(current.custom ? R.string.confirm_run_custom_title
+                            : current.verified ? R.string.confirm_run_title
+                            : R.string.confirm_run_untested_title)
+                    .setMessage(msg.toString())
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(current.verified ? R.string.run_action
+                            : R.string.run_anyway_action, (d, w) -> executeExploit())
                     .show();
         });
     }
@@ -1615,13 +1637,10 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             return;
         }
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Restart SystemUI?")
-                .setMessage("This needs root and restarts com.android.systemui so the "
-                        + "interface reloads.\n\n"
-                        + "It does not touch a parked exploit. The screen may go black "
-                        + "for a moment and the lock screen may appear.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Restart", (d, w) -> restartSystemUi())
+                .setTitle(R.string.confirm_restart_systemui_title)
+                .setMessage(R.string.confirm_restart_systemui_message)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.restart_action, (d, w) -> restartSystemUi())
                 .show();
     }
 
@@ -1639,12 +1658,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                     ksuReady = false;
                     appendLog("[-] restart SystemUI needs root; su did not return uid=0\n");
                     ui.post(() -> new MaterialAlertDialogBuilder(this)
-                            .setTitle("Root required")
-                            .setMessage("Restarting SystemUI only works with root, and su did "
-                                    + "not return uid=0 on this boot.\n\n"
-                                    + "Run the exploit first and confirm root with "
-                                    + "\"Run checks\".")
-                            .setPositiveButton("OK", null)
+                            .setTitle(R.string.root_required_title)
+                            .setMessage(R.string.root_required_systemui_message)
+                            .setPositiveButton(R.string.ok, null)
                             .show());
                     return;
                 }
@@ -1680,15 +1696,10 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             return;
         }
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Soft reboot?")
-                .setMessage("This runs the same soft reboot as KernelSU Manager "
-                        + "(ksud soft-reboot).\n\n"
-                        + "Android's userspace stops and starts again: all apps close, the "
-                        + "screen goes black, and the lock screen appears.\n\n"
-                        + "The kernel is not rebooted and root stays loaded. A parked exploit "
-                        + "stays parked, and this boot's ledger entry is not cleared.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Soft reboot", (d, w) -> softReboot())
+                .setTitle(R.string.confirm_soft_reboot_title)
+                .setMessage(R.string.confirm_soft_reboot_message)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.soft_reboot_button, (d, w) -> softReboot())
                 .show();
     }
 
@@ -1702,11 +1713,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                     ksuReady = false;
                     appendLog("[-] soft reboot needs root; su did not return uid=0\n");
                     ui.post(() -> new MaterialAlertDialogBuilder(this)
-                            .setTitle("Root required")
-                            .setMessage("The KernelSU soft reboot needs root, and su did not "
-                                    + "return uid=0 on this boot.\n\n"
-                                    + "Run the exploit first.")
-                            .setPositiveButton("OK", null)
+                            .setTitle(R.string.root_required_title)
+                            .setMessage(R.string.root_required_soft_reboot_message)
+                            .setPositiveButton(R.string.ok, null)
                             .show());
                     return;
                 }
@@ -1743,14 +1752,11 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
 
     private void confirmDiagnostics() {
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Export diagnostics?")
-                .setMessage("Writes every log from " + PayloadStore.REMOTE_DIR
-                        + " and this session's app log to one text file, then opens the "
-                        + "share sheet.\n\n"
-                        + "Nothing is trimmed or capped. Works without root; root adds the "
-                        + "files that only su can read.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Export", (d, w) -> exportDiagnostics())
+                .setTitle(R.string.confirm_diagnostics_title)
+                .setMessage(getString(R.string.confirm_diagnostics_message,
+                        PayloadStore.REMOTE_DIR))
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.export, (d, w) -> exportDiagnostics())
                 .show();
     }
 
@@ -1810,7 +1816,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         for (int i = 0; i < runs.size() && i < 10; i++) {
             RunStore.RunRecord run = runs.get(i);
             out.append(RunStore.time(run.startedAt)).append("  ").append(run.build)
-                    .append("  ").append(run.outcome).append("  ").append(run.meta());
+                    .append("  ").append(run.outcome).append("  ").append(run.meta(this));
             if (run.detail != null && !run.detail.isEmpty()) {
                 out.append("\n    ").append(run.detail);
             }
@@ -1830,9 +1836,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             Intent send = new Intent(Intent.ACTION_SEND)
                     .setType("text/plain")
                     .putExtra(Intent.EXTRA_STREAM, uri)
-                    .putExtra(Intent.EXTRA_SUBJECT, "Time My Galaxy diagnostics")
+                    .putExtra(Intent.EXTRA_SUBJECT, getString(R.string.share_diagnostics_subject))
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(send, "Share diagnostics"));
+            startActivity(Intent.createChooser(send, getString(R.string.share_diagnostics_chooser)));
         } catch (Throwable t) {
             appendLog("[!] share failed: " + message(t) + "\n");
             appendLog("[i] file kept at " + file.getAbsolutePath() + "\n");
@@ -1857,12 +1863,13 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             setBusy(true);
             try {
                 appendLog("$ su -c " + finalCommand + "\n");
-                ui.post(() -> showCommandOutput("$ su -c " + finalCommand + "\nRunning…"));
+                ui.post(() -> showCommandOutput(
+                        getString(R.string.command_running, finalCommand)));
                 String out = captureShell("su -c " + ShizukuBridge.shellQuote(finalCommand),
                         20000L);
                 appendLog(out.endsWith("\n") || out.isEmpty() ? out : out + "\n");
                 ui.post(() -> showCommandOutput("$ su -c " + finalCommand + "\n"
-                        + (out.isEmpty() ? "(no output)" : out)));
+                        + (out.isEmpty() ? getString(R.string.command_no_output) : out)));
                 if (out.contains("uid=0")) {
                     ksuReady = true;
                     ui.post(this::refreshStatus);
@@ -1884,7 +1891,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             return;
         }
         clipboard.setPrimaryClip(ClipData.newPlainText("Time My Galaxy log", text));
-        Toast.makeText(this, "Log copied", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, R.string.log_copied, Toast.LENGTH_SHORT).show();
     }
 
     private void rebuildHistory() {
@@ -1904,19 +1911,20 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             ((TextView) item.findViewById(R.id.runBuild)).setText(run.build);
             ((TextView) item.findViewById(R.id.runWhen)).setText(RunStore.time(run.startedAt));
             TextView detail = item.findViewById(R.id.runDetail);
-            detail.setText(run.detail == null || run.detail.isEmpty() ? "No detail" : run.detail);
-            ((TextView) item.findViewById(R.id.runMeta)).setText(run.meta());
+            detail.setText(run.detail == null || run.detail.isEmpty()
+                    ? getString(R.string.run_no_detail) : run.detail);
+            ((TextView) item.findViewById(R.id.runMeta)).setText(run.meta(this));
             historyList.addView(item);
         }
     }
 
     private void confirmClearHistory() {
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Clear history?")
-                .setMessage("Removes the saved run cards. The boot ledger and the logs in "
-                        + PayloadStore.REMOTE_DIR + " are not touched.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Clear", (d, w) -> {
+                .setTitle(R.string.confirm_clear_history_title)
+                .setMessage(getString(R.string.confirm_clear_history_message,
+                        PayloadStore.REMOTE_DIR))
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.clear_action, (d, w) -> {
                     RunStore.clearHistory(this);
                     rebuildHistory();
                 })
@@ -1925,9 +1933,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
 
     private void showLedgerDialog(String message) {
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Reboot required")
+                .setTitle(R.string.ledger_dialog_title)
                 .setMessage(message)
-                .setPositiveButton("OK", null)
+                .setPositiveButton(R.string.ok, null)
                 .show();
     }
 
@@ -2149,26 +2157,21 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (gateResult != null) {
             message.append(gateResult.detail).append("\n\n");
         }
-        message.append("No payload is available for this firmware build.\n\n")
-                .append("Connect to the internet and try again. If this build is not "
-                        + "supported yet, there is nothing to download.\n\n")
-                .append("The bundle is downloaded once and then kept for offline use.");
+        message.append(getString(R.string.payload_unavailable_base));
         if (payloadError != null) {
-            message.append("\n\nLast error: ").append(payloadError);
+            message.append(getString(R.string.payload_unavailable_last_error, payloadError));
         }
         boolean fallback = DfRoot.eligible(this) && shellReady();
         if (fallback) {
-            message.append("\n\nThis kernel is ").append(DfRoot.kernelRelease())
-                    .append(", which DirtyFrag (CVE-2026-43284) also covers, so the "
-                            + "fallback can try instead. It loads its own kernel module "
-                            + "and needs the manager installed.");
+            message.append(getString(R.string.payload_unavailable_dirtyfrag,
+                    DfRoot.kernelRelease()));
         }
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
-                .setTitle("Payload not available")
+                .setTitle(R.string.payload_unavailable_title)
                 .setMessage(message.toString())
-                .setPositiveButton("OK", null);
+                .setPositiveButton(R.string.ok, null);
         if (fallback) {
-            builder.setNegativeButton("Use DirtyFrag", (d, w) -> runDirtyFrag());
+            builder.setNegativeButton(R.string.use_dirtyfrag, (d, w) -> runDirtyFrag());
         }
         builder.show();
     }
