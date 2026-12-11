@@ -29,7 +29,7 @@
                     style="@style/TmgSection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Manager" />
+                    android:text="@string/section_manager" />
 
                 <TextView
                     android:id="@+id/managerStatus"
@@ -37,7 +37,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Checking…" />
+                    android:text="@string/manager_status_checking" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -51,7 +51,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="KernelSU-Next" />
+                        android:text="@string/kernelsu_next" />
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/providerSwitch"
@@ -65,7 +65,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Off: KernelSU v3.2.5 · On: KernelSU-Next v3.4.2" />
+                    android:text="@string/provider_note" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/repairButton"
@@ -73,7 +73,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Repair manager" />
+                    android:text="@string/repair_button" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -93,7 +93,7 @@
                     style="@style/TmgSection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Device" />
+                    android:text="@string/section_device" />
 
                 <TextView
                     android:id="@+id/deviceInfo"
@@ -101,7 +101,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Reading build…" />
+                    android:text="@string/device_info_reading" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buildsButton"
@@ -109,7 +109,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Supported builds" />
+                    android:text="@string/builds_button" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -129,7 +129,7 @@
                     style="@style/TmgSection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Download mode" />
+                    android:text="@string/section_download_mode" />
 
                 <TextView
                     android:id="@+id/downloadStatus"
@@ -137,14 +137,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Not checked" />
+                    android:text="@string/download_status_not_checked" />
 
                 <TextView
                     style="@style/TmgSmall"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="D2 blocks Odin when a screen lock is set. After authorizing, power off and go straight to Download Mode. Android startup restores the original bytes, so authorize again before each attempt." />
+                    android:text="@string/download_mode_explanation" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/downloadButton"
@@ -152,7 +152,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Authorize download mode" />
+                    android:text="@string/download_button" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -172,7 +172,7 @@
                     style="@style/TmgSection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Root behaviour" />
+                    android:text="@string/section_root_behaviour" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -191,13 +191,13 @@
                             style="@style/TmgBody"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Disable modules on next load" />
+                            android:text="@string/disable_modules_title" />
 
                         <TextView
                             style="@style/TmgSmall"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Marks every installed module disabled before KernelSU starts, so a module that crashes the run cannot bootloop the phone." />
+                            android:text="@string/disable_modules_summary" />
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
@@ -223,13 +223,13 @@
                             style="@style/TmgBody"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Soft reboot after root" />
+                            android:text="@string/soft_reboot_title" />
 
                         <TextView
                             style="@style/TmgSmall"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Runs ksud soft-reboot once the helper reports done, so modules start in the same power session." />
+                            android:text="@string/soft_reboot_summary" />
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
@@ -255,13 +255,13 @@
                             style="@style/TmgBody"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Auto root after reboot" />
+                            android:text="@string/auto_root_title" />
 
                         <TextView
                             style="@style/TmgSmall"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Runs the exploit again once a real reboot has finished, using the adb shell if it is set up. Turns itself off after a bad run or a reboot during one, so it cannot bootloop the phone." />
+                            android:text="@string/auto_root_summary" />
 
                         <TextView
                             android:id="@+id/autoRootNote"
@@ -295,13 +295,13 @@
                             style="@style/TmgBody"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Force the DirtyFrag fallback" />
+                            android:text="@string/force_dirtyfrag_title" />
 
                         <TextView
                             style="@style/TmgSmall"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Runs the DirtyFrag path instead of the firmware payload, for a build this app has no offsets for. Not available on 6.1 kernels, where DirtyFrag does not work." />
+                            android:text="@string/force_dirtyfrag_summary" />
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
@@ -328,7 +328,7 @@
                     style="@style/TmgSection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Actions" />
+                    android:text="@string/section_actions" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/systemUiButton"
@@ -336,7 +336,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Restart SystemUI" />
+                    android:text="@string/system_ui_button" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/softRebootButton"
@@ -344,7 +344,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Soft reboot" />
+                    android:text="@string/soft_reboot_button" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/diagnosticsButton"
@@ -352,7 +352,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Export diagnostics" />
+                    android:text="@string/diagnostics_button" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -372,20 +372,20 @@
                     style="@style/TmgSection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Root command" />
+                    android:text="@string/section_root_command" />
 
                 <TextView
                     style="@style/TmgSmall"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Runs through su after the helper reports done" />
+                    android:text="@string/root_command_summary" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:hint="sh">
+                    android:hint="@string/root_command_hint">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/commandInput"
@@ -407,19 +407,21 @@
                         android:id="@+id/commandButton"
                         style="@style/TmgButton"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_weight="1"
                         android:layout_marginEnd="4dp"
-                        android:text="Run as root" />
+                        android:gravity="center"
+                        android:text="@string/command_button" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/checkButton"
                         style="@style/TmgButtonTonal"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_weight="1"
                         android:layout_marginStart="4dp"
-                        android:text="Run checks" />
+                        android:gravity="center"
+                        android:text="@string/check_button" />
                 </LinearLayout>
 
                 <TextView
@@ -455,7 +457,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Dark mode" />
+                    android:text="@string/dark_mode_title" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/darkSwitch"
@@ -480,7 +482,7 @@
                     style="@style/TmgSection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Update" />
+                    android:text="@string/section_update" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -499,13 +501,13 @@
                             style="@style/TmgBody"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Check automatically" />
+                            android:text="@string/auto_update_title" />
 
                         <TextView
                             style="@style/TmgSmall"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="At most every 12 hours, while online" />
+                            android:text="@string/auto_update_summary" />
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
@@ -520,7 +522,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Not checked yet" />
+                    android:text="@string/update_status_not_checked" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/updateButton"
@@ -528,7 +530,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Check now" />
+                    android:text="@string/update_button" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -548,7 +550,7 @@
                     style="@style/TmgSection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="About" />
+                    android:text="@string/section_about" />
 
                 <TextView
                     android:id="@+id/aboutText"
@@ -563,7 +565,51 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Open repository" />
+                    android:text="@string/repo_button" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/languageCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardCornerRadius="20dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    style="@style/TmgSection"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/pref_language" />
+
+                <TextView
+                    android:id="@+id/languageValue"
+                    style="@style/TmgBody"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/language_system" />
+
+                <TextView
+                    style="@style/TmgSmall"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/pref_language_summary" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/languageButton"
+                    style="@style/TmgButtonOutlined"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/language_button" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
