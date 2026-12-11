@@ -277,13 +277,17 @@ final class ManagerPin {
 
     private static boolean stage(File apk, Provider provider, Shell shell, String staged,
             Log log) {
+        File readable = null;
         try {
             if (provider.apkSha256.equalsIgnoreCase(remoteDigest(shell, staged))) {
                 log.line("[i] manager: apk already staged");
                 return true;
             }
             log.line("[*] manager: staging " + staged);
-            PayloadStore.copyToDevice(apk, staged, "644");
+            // The cached apk is app-private, so uid 2000 cannot open it: it is
+            // copied into the external stage directory the shell can read.
+            readable = PayloadStore.stageCopy(apk);
+            PayloadStore.copyToDevice(readable, staged, "644");
             String after = remoteDigest(shell, staged);
             if (!provider.apkSha256.equalsIgnoreCase(after)) {
                 log.line("[!] manager: staged apk hash "
@@ -294,6 +298,10 @@ final class ManagerPin {
         } catch (Throwable t) {
             log.line("[!] manager: staging failed: " + message(t));
             return false;
+        } finally {
+            if (readable != null) {
+                readable.delete();
+            }
         }
     }
 
