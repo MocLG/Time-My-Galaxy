@@ -174,6 +174,16 @@ final class PayloadStore {
         return target;
     }
 
+    /**
+     * Copies one app-private file into the external stage directory, the only
+     * place uid 2000 can read. App updates sit in the app's cache directory,
+     * which the shell cannot open, so they are copied here before the shell
+     * moves them to their final path.
+     */
+    static File stageCopy(File source) throws IOException {
+        return copyToStage(source, stageDir());
+    }
+
     private static void putText(String remote, String mode, String text) throws Exception {
         File staged = stageDir();
         File target = new File(staged, "text");

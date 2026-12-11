@@ -110,8 +110,12 @@ final class UpdateInstall {
             }
             return false;
         }
+        // The app cache is private to the app's uid, so the shell cannot open
+        // the download there: it goes through the external stage directory,
+        // which uid 2000 can read, like every other staged file.
+        File staged;
         try {
-            PayloadStore.copyToDevice(apk, REMOTE, "644");
+            staged = PayloadStore.stageCopy(apk);
         } catch (Throwable t) {
             if (log != null) {
                 log.line("[!] cannot stage the update: " + t.getMessage());
@@ -119,6 +123,14 @@ final class UpdateInstall {
             return false;
         }
         try {
+            try {
+                PayloadStore.copyToDevice(staged, REMOTE, "644");
+            } catch (Throwable t) {
+                if (log != null) {
+                    log.line("[!] cannot stage the update: " + t.getMessage());
+                }
+                return false;
+            }
             boolean root = isRoot();
             String out = root
                     ? Shell.root("pm install -r " + Shell.quote(REMOTE),
@@ -135,6 +147,7 @@ final class UpdateInstall {
             }
             return out.contains("Success");
         } finally {
+            staged.delete();
             Shell.run("rm -f " + Shell.quote(REMOTE), 5000L, null);
         }
     }
