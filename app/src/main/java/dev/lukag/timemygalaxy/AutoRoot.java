@@ -141,18 +141,20 @@ final class AutoRoot {
             RunStore.markPlanted(context, target.build);
             planted = true;
             RunService.stage(3, "3/5 planting " + target.build);
-            Shell.capture(Runner.exportedLaunchCommand(), 20_000L,
+            Shell.Result launched = Shell.capture(Runner.exportedLaunchCommand(), 20_000L,
                     PayloadStore.REMOTE_DIR, log);
 
             String pid = "";
+            boolean unknown = false;
             long until = System.currentTimeMillis() + 20_000L;
             while (System.currentTimeMillis() < until) {
                 String now = Runner.pid(log);
-                if (now != null && !now.isEmpty()) {
-                    pid = now;
+                if (now == null) {
+                    unknown = true;
                     break;
                 }
-                if (now == null) {
+                if (!now.isEmpty()) {
+                    pid = now;
                     break;
                 }
                 sleep();
@@ -160,6 +162,12 @@ final class AutoRoot {
             if (pid.isEmpty()) {
                 RunStore.finish(context, record, "did not start",
                         "no wr_timerfd process after launch", false, false);
+                // Same rule as the manual run: nothing reached the kernel, so
+                // the rest of this boot must stay free to try again instead of
+                // costing the user a reboot for an attempt that never happened.
+                if (!unknown || Shell.isError(launched.out)) {
+                    RunStore.unplant(context);
+                }
                 fail(context, "the payload did not start");
                 return;
             }

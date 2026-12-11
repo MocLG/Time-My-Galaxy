@@ -55,6 +55,11 @@ public class RunService extends Service {
         detail = "";
         step = 0;
         postedAt = 0;
+        // A stop() that arrived before the service existed belongs to the run
+        // that was giving up, not to this one. Without this reset a single
+        // refused start leaves the flag set and the next run's onCreate
+        // stopSelf()s on the spot, losing its anchor and its notification.
+        stopWhenReady = false;
         runStart = SystemClock.elapsedRealtime();
         trailStep = 0;
         synchronized (trail) {

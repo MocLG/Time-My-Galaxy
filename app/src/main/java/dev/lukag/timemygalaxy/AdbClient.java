@@ -37,6 +37,9 @@ final class AdbClient implements Closeable {
     private final OutputStream out;
     private final byte[] header = new byte[24];
     private int headerLen;
+    /** Header already parsed, waiting for its payload bytes across timeouts. */
+    private Packet pending;
+    private int pendingGot;
     private int nextLocal = 1;
 
     private AdbClient(Socket socket) throws IOException {
@@ -152,42 +155,52 @@ final class AdbClient implements Closeable {
 
     /**
      * Reads one packet, never dropping bytes it already consumed: a socket
-     * timeout in the middle of a header would otherwise leave the stream
-     * misaligned, and every later packet would fail its magic check. adbd
-     * stays silent while a command runs, so the timeout does fire.
+     * timeout in the middle of a header or a payload would otherwise leave the
+     * stream misaligned, and every later packet would fail its magic check.
+     * adbd stays silent while a command runs — or while the device is stalled
+     * under the exploit — so the timeout does fire. The header is kept in
+     * {@code headerLen} and a parsed header with its partly read payload in
+     * {@code pending}, so a retry after {@link SocketTimeoutException} resumes
+     * exactly where it stopped.
      */
     private Packet read() throws IOException {
-        while (headerLen < header.length) {
-            int n = in.read(header, headerLen, header.length - headerLen);
+        if (pending == null) {
+            while (headerLen < header.length) {
+                int n = in.read(header, headerLen, header.length - headerLen);
+                if (n < 0) {
+                    throw new IOException("adb: connection closed");
+                }
+                headerLen += n;
+            }
+            headerLen = 0;
+            ByteBuffer buffer = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
+            Packet packet = new Packet();
+            packet.command = buffer.getInt();
+            packet.arg0 = buffer.getInt();
+            packet.arg1 = buffer.getInt();
+            int length = buffer.getInt();
+            buffer.getInt(); // payload crc, not verified
+            int magic = buffer.getInt();
+            if ((packet.command ^ 0xffffffff) != magic) {
+                throw new IOException("adb: bad packet magic");
+            }
+            if (length < 0 || length > MAX_DATA * 2) {
+                throw new IOException("adb: bad payload length " + length);
+            }
+            packet.data = new byte[length];
+            pending = packet;
+            pendingGot = 0;
+        }
+        Packet packet = pending;
+        while (pendingGot < packet.data.length) {
+            int n = in.read(packet.data, pendingGot, packet.data.length - pendingGot);
             if (n < 0) {
                 throw new IOException("adb: connection closed");
             }
-            headerLen += n;
+            pendingGot += n;
         }
-        headerLen = 0;
-        ByteBuffer buffer = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
-        Packet packet = new Packet();
-        packet.command = buffer.getInt();
-        packet.arg0 = buffer.getInt();
-        packet.arg1 = buffer.getInt();
-        int length = buffer.getInt();
-        buffer.getInt(); // payload crc, not verified
-        int magic = buffer.getInt();
-        if ((packet.command ^ 0xffffffff) != magic) {
-            throw new IOException("adb: bad packet magic");
-        }
-        if (length < 0 || length > MAX_DATA * 2) {
-            throw new IOException("adb: bad payload length " + length);
-        }
-        packet.data = new byte[length];
-        int got = 0;
-        while (got < length) {
-            int n = in.read(packet.data, got, length - got);
-            if (n < 0) {
-                throw new IOException("adb: connection closed");
-            }
-            got += n;
-        }
+        pending = null;
+        pendingGot = 0;
         return packet;
     }
 

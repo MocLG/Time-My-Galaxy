@@ -50,8 +50,15 @@ final class AdbKey {
             try {
                 return fromPkcs8(read(file));
             } catch (Exception ignored) {
-                // A half-written file is replaced rather than blocked on.
+                // A half-written file is replaced rather than blocked on. The
+                // old key is still in adb_keys and the port is set up for it,
+                // so the transport must not keep claiming it is ready: adbd
+                // would reject every handshake with the new key and the app
+                // would fall back to Shizuku for good with nothing retrying
+                // the setup script.
                 file.delete();
+                AdbBridge.setSetupDone(context, false);
+                AdbBridge.invalidate();
             }
         }
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");

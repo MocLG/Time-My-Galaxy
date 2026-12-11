@@ -836,32 +836,39 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 || latest.tag.equals(UpdateCheck.offeredTag(this))) {
             return;
         }
-        if (busy.get()) {
-            appendLog("[i] update " + latest.tag + " waits for this run to finish\n");
-            return;
-        }
         if (!Shell.available()) {
             appendLog("[i] update " + latest.tag + " installs when a shell is ready\n");
             return;
         }
-        File apk;
+        // The update holds the busy lock from the download to the install: a
+        // self-update replaces this process, so no run may be supervising when
+        // it happens, and one started mid-download would be killed by it with
+        // the ledger left planted. Claiming the lock (not just checking it)
+        // closes the gap between the check and the install.
+        if (!busy.compareAndSet(false, true)) {
+            appendLog("[i] update " + latest.tag + " waits for this run to finish\n");
+            return;
+        }
+        setBusy(true);
         try {
-            apk = UpdateInstall.download(this, latest, text -> appendLog(text + "\n"));
-        } catch (Throwable t) {
-            appendLog("[!] update download failed: " + message(t) + "\n");
-            return;
+            File apk;
+            try {
+                apk = UpdateInstall.download(this, latest, text -> appendLog(text + "\n"));
+            } catch (Throwable t) {
+                appendLog("[!] update download failed: " + message(t) + "\n");
+                return;
+            }
+            UpdateCheck.markOffered(this, latest.tag);
+            if (UpdateInstall.install(apk, text -> appendLog(text + "\n"))) {
+                appendLog("[+] update " + latest.tag + " installed\n");
+                return;
+            }
+            UpdateCheck.clearOffered(this);
+            appendLog("[!] update " + latest.tag
+                    + " not installed; retrying on a later open\n");
+        } finally {
+            setBusy(false);
         }
-        if (busy.get()) {
-            appendLog("[i] update " + latest.tag + " is ready for the next open\n");
-            return;
-        }
-        UpdateCheck.markOffered(this, latest.tag);
-        if (UpdateInstall.install(apk, text -> appendLog(text + "\n"))) {
-            appendLog("[+] update " + latest.tag + " installed\n");
-            return;
-        }
-        UpdateCheck.clearOffered(this);
-        appendLog("[!] update " + latest.tag + " not installed; retrying on a later open\n");
     }
 
     private void initialResolved() {
@@ -2181,6 +2188,12 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         executor.execute(() -> {
             setBusy(true);
             long startedAt = System.currentTimeMillis();
+            // The fallback is a run like any other and belongs in History; a
+            // successful one that left no record read as if nothing happened.
+            RunStore.Begin record = RunStore.begin(this, "DirtyFrag", false, 0);
+            String outcome = "error";
+            String detail = "";
+            boolean root = false;
             RunService.start(this, "DirtyFrag");
             try {
                 appendLog(Options.forceDirtyFrag(this)
@@ -2206,16 +2219,31 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 String id = captureShell("su -c " + quote("id"), 20_000L).trim();
                 appendLog("[*] su -c id: " + id + "\n");
                 if (id.contains("uid=0")) {
+                    root = true;
                     ksuReady = true;
+                    outcome = "done";
                     appendLog("[+] root is live\n");
                     hardenParkedProcess();
+                    // The same checks a payload run gets, and before the
+                    // transport setup: restarting adbd would kill the Shizuku
+                    // shell they would otherwise run on.
+                    RunChecks.Result checks = RunChecks.run(Provider.SAMSUNG,
+                            text -> appendLog(text + "\n"));
+                    appendLog(checks.text() + "\n");
+                    detail = checks.oneLine();
+                    ui.post(() -> showChecks(checks.text()));
                     enableAdbTransport();
                 } else {
+                    outcome = "no root";
+                    detail = "DirtyFrag exit " + code;
                     appendLog("[!] no root after the fallback\n");
                 }
             } catch (Throwable t) {
+                detail = message(t);
                 appendLog("[-] fallback failed: " + message(t) + "\n");
             } finally {
+                RunStore.finish(this, record, outcome, detail, root, false);
+                ui.post(this::rebuildHistory);
                 RunService.stop(this);
                 setBusy(false);
                 ui.post(this::refreshStatus);
