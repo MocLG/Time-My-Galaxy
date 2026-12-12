@@ -56,7 +56,30 @@ final class DfRoot {
      * use. The force switch picks this path early; it does not widen it.
      */
     static boolean eligible(Context context) {
-        return !kernelRelease().startsWith("6.1");
+        return !isKernel61(kernelRelease());
+    }
+
+    /**
+     * The version numbers are compared, not a "6.1" prefix: the release string
+     * of a 6.18 kernel starts with the same three characters, so a prefix test
+     * took every 6.18 device for 6.1 and never offered the fallback there.
+     */
+    private static boolean isKernel61(String release) {
+        int dot = release.indexOf('.');
+        if (dot < 0) return false;
+        return leadingInt(release, 0) == 6 && leadingInt(release, dot + 1) == 1;
+    }
+
+    /** The digits at {@code from}, or -1 when there is no digit there. */
+    private static int leadingInt(String text, int from) {
+        int end = from;
+        while (end < text.length() && Character.isDigit(text.charAt(end))) end++;
+        if (end == from) return -1;
+        try {
+            return Integer.parseInt(text.substring(from, end));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     static boolean suPresent() {
