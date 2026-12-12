@@ -131,9 +131,13 @@ final class DfRoot {
             return 2;
         }
 
+        // Extracted at install (jniLibs.useLegacyPackaging in app/build.gradle):
+        // nativeLibraryDir is the only place this process may execute from.
         File bin = new File(context.getApplicationInfo().nativeLibraryDir, NATIVE_BIN);
         if (!bin.isFile()) {
-            log.line("[!] " + NATIVE_BIN + " is missing from the APK\n");
+            log.line("[!] " + NATIVE_BIN + " is missing from "
+                    + context.getApplicationInfo().nativeLibraryDir
+                    + "; reinstall the app\n");
             return 2;
         }
         stage(context, managerApk, log);

@@ -96,6 +96,10 @@ android {
 
     packaging {
         resources.excludes += '/META-INF/{AL2.0,LGPL2.1}'
+        // DirtyFrag execs libdfroot.so, and copies libbootstrap.so, out of
+        // nativeLibraryDir. With the default (libs left inside the APK) that
+        // folder is empty, so the libs have to be extracted at install time.
+        jniLibs.useLegacyPackaging = true
     }
 }
 
