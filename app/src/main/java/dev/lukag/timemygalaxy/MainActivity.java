@@ -2079,6 +2079,38 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         return captureShell(command, timeoutMs, PayloadStore.REMOTE_DIR);
     }
 
+    /**
+     * su answers a few seconds after ksud exits, not at once: the module is in
+     * before the path it installs is. Repeats the same `su -c id` every 2 s and
+     * keeps the last answer, so a refusal is reported as it came back.
+     */
+    private String awaitRoot(long timeoutMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        String said = "";
+        boolean told = false;
+        while (true) {
+            said = captureShell("su -c " + quote("id"), 20_000L).trim();
+            if (said.contains("uid=0")) {
+                return said;
+            }
+            if (System.currentTimeMillis() >= deadline) {
+                return said;
+            }
+            if (!told) {
+                told = true;
+                appendLog("[i] su is not answering yet ("
+                        + (said.isEmpty() ? "no output" : said) + "); waiting "
+                        + timeoutMs / 1000 + "s\n");
+            }
+            try {
+                Thread.sleep(2000L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return said;
+            }
+        }
+    }
+
     /** Runs a shell command through Shizuku with a timeout, merging stdout/stderr. */
     private String captureShell(String command, long timeoutMs, String dir) {
         return Shell.capture(command, timeoutMs, dir, text -> appendLog(text + "\n")).out;
@@ -2219,8 +2251,13 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                         text -> appendLog(text));
                 appendLog("[i] DirtyFrag exit " + code + " after "
                         + (System.currentTimeMillis() - startedAt) / 1000 + "s\n");
-                String id = captureShell("su -c " + quote("id"), 20_000L).trim();
-                appendLog("[*] su -c id: " + id + "\n");
+                // One ask, 2 s after ksud exits, read "su: inaccessible or not
+                // found" on a phone that does have root: the fake su lands a
+                // moment after the module does, and the user's next tap of Root
+                // command worked. AutoRoot already waits for the same settling,
+                // so this does too instead of recording a live root as none.
+                String id = awaitRoot(30_000L);
+                appendLog("[*] su -c id: " + (id.isEmpty() ? "(no output)" : id) + "\n");
                 if (id.contains("uid=0")) {
                     root = true;
                     ksuReady = true;
@@ -2238,7 +2275,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                     enableAdbTransport();
                 } else {
                     outcome = "no root";
-                    detail = "DirtyFrag exit " + code;
+                    detail = "DirtyFrag exit " + code + ", su said "
+                            + (id.isEmpty() ? "nothing" : id);
                     appendLog("[!] no root after the fallback\n");
                 }
             } catch (Throwable t) {
