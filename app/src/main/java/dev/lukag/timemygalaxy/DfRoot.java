@@ -140,7 +140,7 @@ final class DfRoot {
                     + "; reinstall the app\n");
             return 2;
         }
-        stage(context, managerApk, log);
+        stage(context, shell, managerApk, log);
 
         IpSecManager ipsec = (IpSecManager) context.getSystemService(Context.IPSEC_SERVICE);
         if (ipsec == null) {
@@ -189,11 +189,19 @@ final class DfRoot {
     }
 
     /**
+     * Where the bundled kernel module execs the bootstrap, rewritten into it by
+     * exp.c. The module was built for upstream's package name and has only 31
+     * bytes for that path, so this app's own data dir cannot be used directly.
+     */
+    private static final String BOOTSTRAP_STAGE = "/data/local/tmp/dfb";
+
+    /**
      * The kernel-side helper reads its options out of the app's device
      * encrypted preferences, so the switches have to be written there before
      * the module can consult them.
      */
-    private static void stage(Context context, File managerApk, Log log) throws Exception {
+    private static void stage(Context context, Shell shell, File managerApk, Log log)
+            throws Exception {
         // Everything here has to sit beside the prefs the helper reads: bootstrap
         // execs /data/user_de/0/<pkg>/ksud, so staging into the credential-protected
         // /data/user/0/<pkg>/ would leave it looking at a path that never exists.
@@ -208,8 +216,17 @@ final class DfRoot {
             log.line("[!] cannot write " + PREFS_NAME + ".xml for the helper\n");
         }
         stageKsud(managerApk, new File(home, "ksud"), log);
+        File bootstrap = new File(home, "bootstrap");
         copy(new File(context.getApplicationInfo().nativeLibraryDir, "libbootstrap.so"),
-                new File(home, "bootstrap"));
+                bootstrap);
+        // A link, not a copy, so the executed file keeps the app's own label and
+        // stays in place for the module, which runs it as init.
+        String out = shell.run("ln -sf '" + bootstrap.getAbsolutePath() + "' "
+                + BOOTSTRAP_STAGE + " 2>&1 && ls -l " + BOOTSTRAP_STAGE + " 2>&1", 15_000L);
+        if (!out.contains(BOOTSTRAP_STAGE)) {
+            log.line("[!] shell could not link " + BOOTSTRAP_STAGE + ": "
+                    + out.trim() + "\n");
+        }
     }
 
     /**

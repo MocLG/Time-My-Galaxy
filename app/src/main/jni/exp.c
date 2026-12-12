@@ -25,6 +25,17 @@
 #define eos(s) (s + strlen(s))
 
 static const char kCrashDump[] = "/apex/com.android.runtime/bin/crash_dump64";
+
+/* The bundled modules were built for upstream's package, so the path they exec
+ * is /data/user_de/0/df.root/bootstrap. This app stages its bootstrap under its
+ * own device-protected data dir, which does not fit in the 31 bytes the module
+ * reserves for that string, so it links /data/local/tmp/dfb to its copy and the
+ * path is rewritten into the module below. */
+static const char kKoBootstrapPath[]  = "/data/user_de/0/df.root/bootstrap";
+static const char kAppBootstrapPath[] = "/data/local/tmp/dfb";
+_Static_assert(sizeof(kAppBootstrapPath) <= sizeof(kKoBootstrapPath),
+               "the replacement path must fit in the module's constant");
+
 static char    *libcxx_ko_target;
 
 static int      g_encap_port;
@@ -389,6 +400,20 @@ static int patch_ko(void) {
     size_t len;
     char *buf = pad16(ko->start, (size_t)(ko->end - ko->start), &len);
     if (!buf) { printf("patch: %s - pad16 alloc failed\n", libcxx_ko_target); return -1; }
+
+    char *path = memmem(buf, len, kKoBootstrapPath, sizeof(kKoBootstrapPath) - 1);
+    if (!path) {
+        printf("patch: ko has no %s - cannot point it at %s\n",
+                 kKoBootstrapPath, kAppBootstrapPath);
+        free(buf);
+        return 1;
+    }
+    /* The field is exactly the old string plus NUL, so it is cleared first and
+     * the shorter one copied over it, NUL included. */
+    memset(path, 0, sizeof(kKoBootstrapPath) - 1);
+    memcpy(path, kAppBootstrapPath, sizeof(kAppBootstrapPath));
+    printf("patch: ko bootstrap path %s -> %s\n", kKoBootstrapPath, kAppBootstrapPath);
+
     printf("patch: %s <- dfroot.ko (%zu bytes)\n", libcxx_ko_target, len);
     int ret = patch_file_cbc(libcxx_ko_target, buf, len, 0, 1);
     free(buf);
