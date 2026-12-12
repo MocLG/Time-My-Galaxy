@@ -2213,7 +2213,10 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 } catch (Throwable t) {
                     appendLog("[!] manager: step failed: " + message(t) + "\n");
                 }
-                int code = DfRoot.run(this, text -> appendLog(text));
+                int code = DfRoot.run(this,
+                        (command, timeoutMs) ->
+                                captureShell(command, timeoutMs, "/data/local/tmp"),
+                        text -> appendLog(text));
                 appendLog("[i] DirtyFrag exit " + code + " after "
                         + (System.currentTimeMillis() - startedAt) / 1000 + "s\n");
                 String id = captureShell("su -c " + quote("id"), 20_000L).trim();

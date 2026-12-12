@@ -10,6 +10,7 @@ import android.os.Build;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
@@ -40,6 +41,11 @@ final class DfRoot {
     private DfRoot() {
     }
 
+    /** Same shell the pin step gets, so both see the packages the same way. */
+    interface Shell {
+        String run(String command, long timeoutMs);
+    }
+
     static String kernelRelease() {
         return System.getProperty("os.version", "unknown");
     }
@@ -61,7 +67,7 @@ final class DfRoot {
         return new File(HOOK_MUTEX).exists();
     }
 
-    static int run(Context context, Log log) throws Exception {
+    static int run(Context context, Shell shell, Log log) throws Exception {
         if (hookedThisBoot()) {
             if (suPresent()) {
                 log.line("[i] DirtyFrag already rooted this boot\n");
@@ -90,18 +96,14 @@ final class DfRoot {
 
         // DirtyFrag stages ksud from the manager, and on Samsung that is
         // required to be diabl0w's fork, which the caller has just pinned.
+        // The lookup goes through pm, like the pin step: an in-app
+        // getApplicationInfo() cannot see a package the manifest does not name
+        // (Android 11+ package visibility), so it read as a missing manager
+        // right after the pin had installed it.
         String suManagerPackage = Provider.SAMSUNG.packageName;
-        android.content.pm.ApplicationInfo manager;
-        try {
-            manager = context.getPackageManager().getApplicationInfo(suManagerPackage, 0);
-        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+        File managerApk = managerApk(shell, suManagerPackage);
+        if (managerApk == null) {
             log.line("[!] " + suManagerPackage + " is not installed; pin it first\n");
-            return 2;
-        }
-        if (manager.nativeLibraryDir == null
-                || !new File(manager.nativeLibraryDir, "libksud.so").exists()) {
-            log.line("[!] " + suManagerPackage + " ships no libksud.so; DirtyFrag stages "
-                    + "ksud from the manager\n");
             return 2;
         }
 
@@ -110,7 +112,7 @@ final class DfRoot {
             log.line("[!] " + NATIVE_BIN + " is missing from the APK\n");
             return 2;
         }
-        stage(context, manager, log);
+        stage(context, managerApk, log);
 
         IpSecManager ipsec = (IpSecManager) context.getSystemService(Context.IPSEC_SERVICE);
         if (ipsec == null) {
@@ -138,13 +140,32 @@ final class DfRoot {
         }
     }
 
+    /** The manager apk path from pm; null when pm does not list the package. */
+    private static File managerApk(Shell shell, String pkg) {
+        String out = shell.run("pm path " + pkg + " 2>/dev/null", 30_000L);
+        File fallback = null;
+        for (String line : out.split("\n")) {
+            line = line.trim();
+            if (!line.startsWith("package:")) {
+                continue;
+            }
+            File apk = new File(line.substring("package:".length()));
+            if (apk.getName().equals("base.apk")) {
+                return apk;
+            }
+            if (fallback == null) {
+                fallback = apk;
+            }
+        }
+        return fallback;
+    }
+
     /**
      * The kernel-side helper reads its options out of the app's device
      * encrypted preferences, so the switches have to be written there before
      * the module can consult them.
      */
-    private static void stage(Context context, android.content.pm.ApplicationInfo manager,
-            Log log) throws Exception {
+    private static void stage(Context context, File managerApk, Log log) throws Exception {
         // Everything here has to sit beside the prefs the helper reads: bootstrap
         // execs /data/user_de/0/<pkg>/ksud, so staging into the credential-protected
         // /data/user/0/<pkg>/ would leave it looking at a path that never exists.
@@ -152,15 +173,58 @@ final class DfRoot {
         File home = de.getFilesDir().getParentFile();
         SharedPreferences.Editor edit = de.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
-                .putString("su_manager", manager.packageName)
+                .putString("su_manager", Provider.SAMSUNG.packageName)
                 .putBoolean("soft_reboot", Options.softReboot(context))
                 .putBoolean("disable_modules", Options.disableModules(context));
         if (!edit.commit()) {
             log.line("[!] cannot write " + PREFS_NAME + ".xml for the helper\n");
         }
-        copy(new File(manager.nativeLibraryDir, "libksud.so"), new File(home, "ksud"));
+        stageKsud(managerApk, new File(home, "ksud"), log);
         copy(new File(context.getApplicationInfo().nativeLibraryDir, "libbootstrap.so"),
                 new File(home, "bootstrap"));
+    }
+
+    /**
+     * libksud.so sits either unpacked beside the manager apk or still inside
+     * it. The apk is read as a zip, so nothing depends on the other app's
+     * directory being readable.
+     */
+    private static void stageKsud(File managerApk, File target, Log log) throws Exception {
+        File unpacked = new File(new File(managerApk.getParentFile(), "lib"), "arm64/libksud.so");
+        if (unpacked.isFile()) {
+            try {
+                copy(unpacked, target);
+                return;
+            } catch (IOException e) {
+                log.line("[i] manager: cannot read " + unpacked + " (" + e.getMessage()
+                        + "); reading it from the apk\n");
+            }
+        }
+        extract(managerApk, "libksud.so", target);
+        log.line("[i] manager: ksud taken from " + managerApk.getName() + "\n");
+    }
+
+    private static void extract(File apk, String name, File target) throws Exception {
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(apk)) {
+            java.util.zip.ZipEntry hit = null;
+            java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                java.util.zip.ZipEntry entry = entries.nextElement();
+                if (entry.getName().endsWith("/" + name)) {
+                    hit = entry;
+                    break;
+                }
+            }
+            if (hit == null) {
+                throw new IOException(apk.getName() + " has no " + name);
+            }
+            try (InputStream in = zip.getInputStream(hit)) {
+                Files.copy(in, target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        if (!target.setExecutable(true, false)) {
+            throw new IOException("cannot make " + target + " executable");
+        }
     }
 
     private static void copy(File source, File target) throws Exception {
