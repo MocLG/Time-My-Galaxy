@@ -87,11 +87,12 @@ final class DfRoot {
                 + ", android " + Build.VERSION.RELEASE + ", patch "
                 + Build.VERSION.SECURITY_PATCH + "\n");
 
+        // Off only costs the printk trail a failed load leaves behind, so it is
+        // a warning: the exploit waits on /dev/df* markers, not on the log.
         String logTag = property("persist.log.tag", "");
         if (!logTag.isEmpty() && Character.toUpperCase(logTag.charAt(0)) == 'S') {
-            log.line("[!] Developer options > Log buffer size is Off; set it to any "
-                    + "other value and retry\n");
-            return 2;
+            log.line("[!] Developer options > Log buffer size is Off, so a failure "
+                    + "leaves no log to check; the run continues\n");
         }
 
         // DirtyFrag stages ksud from the manager, and on Samsung that is
