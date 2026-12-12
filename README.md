@@ -67,6 +67,7 @@ Supported builds:
 | `X236BXXS7BZI3` | SM-X236B | `X236BXXU7CZK7` | SM-X236B |
 | `S721BXXUEEZIF` | SM-S721B | `S721BXXUFEZJ6` | SM-S721B |
 | `S721BXXSGEZK1` | SM-S721B | `S721WVLUEEZIF` | SM-S721W |
+| `S911BXXUAGZIF` | SM-S911B | | |
 
 Each build has a porter-generated `payloads/<BUILD>/profile.json`, and its
 kernel release needs a `payloads/ksud-<release>` helper. A
