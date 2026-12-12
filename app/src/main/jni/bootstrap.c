@@ -236,8 +236,17 @@ int main(void)
         }
     }
 
-    touch("/dev/dfm5");    
-    if (run_ctx(NULL, (char *[]){ KSUD_STAGE, "late-load", "--package-name", su_manager, NULL }) == 0) {
+    touch("/dev/dfm5");
+    // --allow-shell lets uid 2000, the shell this app runs commands through,
+    // get root with no superuser entry made by hand. An older ksud stops on the
+    // unknown flag before it loads anything, so it is run once more without it.
+    int rc = run_ctx(NULL, (char *[]){ KSUD_STAGE, "late-load", "--allow-shell",
+                                       "--package-name", su_manager, NULL });
+    if (rc != 0) {
+        rc = run_ctx(NULL, (char *[]){ KSUD_STAGE, "late-load",
+                                       "--package-name", su_manager, NULL });
+    }
+    if (rc == 0) {
         touch("/dev/dfm6");
         if (soft_reboot) {
             while (late_load_running()) sleep(1);
