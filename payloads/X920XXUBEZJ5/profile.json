@@ -3297,7 +3297,7 @@
     "INIT_UTS_NODENAME_STATIC": "0xffffffc00a351e91",
     "KDP_ENABLE_STATIC": "0xffffffc0096f6f18",
     "LINEAR_MAP_BASE": "0xffffff8000000000",
-    "MEMSTART_PAGE": "0x80000",
+    "MEMSTART_PAGE": "0x40000",
     "OFF_TASK_ATOMIC_FLAGS": "0x5f0",
     "OFF_TASK_CRED": "0x838",
     "OFF_TASK_SECCOMP": "0x900",
@@ -3318,6 +3318,6 @@
   },
   "verified": false,
   "warnings": [
-    "MEMSTART_PAGE is board runtime data; using 0x80000 (change with --memstart-page if needed)"
+    "MEMSTART_PAGE is board runtime data; using 0x40000 (change with --memstart-page if needed)"
   ]
 }
