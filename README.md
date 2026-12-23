@@ -73,9 +73,12 @@ Supported builds:
 | `X820XXSBEZK3` | SM-X820 | `M346BXXUEGZK2` | SM-M346B |
 | `A556EXXSECZDE` | SM-A556E | `X920XXSBEZK3` | SM-X920X |
 | `X926BXXUBEZK4` | SM-X926B | `S731BXXSCCZL1` | SM-S731B |
+| `F971BXXS4AZK5` | SM-F971B | `F971BXXU3AZJ8` | SM-F971B |
 
 Each build has a porter-generated `payloads/<BUILD>/profile.json`, and its
-kernel release needs a `payloads/ksud-<release>` helper. A
+kernel release needs a `payloads/ksud-<release>` helper. Kernels with the Rust
+ashmem driver have their unused `IMG_ASHMEM_*` offsets stubbed to 0 and work
+with the wroot pipe path only. A
 `payloads/ksud-next-<release>` helper adds the KernelSU-Next provider to the
 same release. The packer keys both helpers by kernel release, so one file
 covers every build with the same kernel. The app downloads only

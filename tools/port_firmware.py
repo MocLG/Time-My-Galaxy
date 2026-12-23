@@ -842,6 +842,15 @@ def derive(elf: Elf, symbols: dict[str, tuple[int, str]], funcs: list[tuple[int,
         "IMG_COPY_SPLICE_READ": ("generic_file_splice_read", "copy_splice_read"),
         "IMG_ASHMEM_SHOW_FDINFO": ("ashmem_show_fdinfo",),
     }
+    # Kernels with the Rust ashmem driver (CONFIG_ASHMEM_RUST, 6.12+) have no
+    # C ashmem symbols. The wroot pipe bootstrap does not use ashmem, so stub
+    # those offsets to 0 for a wroot-only profile; the older ashmem-fops krw
+    # fallback requires the real values.
+    wroot_only = {
+        "IMG_ASHMEM_MISC", "IMG_ASHMEM_FOPS", "IMG_ASHMEM_IOCTL",
+        "IMG_ASHMEM_COMPAT_IOCTL", "IMG_ASHMEM_MMAP", "IMG_ASHMEM_OPEN",
+        "IMG_ASHMEM_RELEASE", "IMG_ASHMEM_SHOW_FDINFO",
+    }
     for macro, names in image_rel.items():
         addr = None
         used = None
@@ -851,7 +860,11 @@ def derive(elf: Elf, symbols: dict[str, tuple[int, str]], funcs: list[tuple[int,
                 used = name
                 break
         if addr is None:
-            missing.append(names[0])
+            if macro in wroot_only:
+                add(macro, 0, f"{names[0]} absent (rust ashmem; wroot-only profile)")
+                warn(f"{names[0]} absent; setting {macro}=0 for wroot-only profile")
+            else:
+                missing.append(names[0])
         else:
             add(macro, addr - image_base, f"{used} - _text")
 
