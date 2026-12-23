@@ -871,8 +871,16 @@ def derive(elf: Elf, symbols: dict[str, tuple[int, str]], funcs: list[tuple[int,
     # Allocation call sites.
     alloc = ["kmem_cache_alloc", "kmem_cache_alloc_noprof", "__kmem_cache_alloc"]
     alloc_node = ["kmem_cache_alloc_node", "kmem_cache_alloc_node_noprof", "__kmem_cache_alloc_node"]
-    timer_site = ret_after_first_bl(elf, symbols, funcs, "do_timer_create", alloc)
-    add("STATIC_TIMER_SITE", timer_site, "return address of first bl kmem_cache_alloc in do_timer_create")
+    timer_func = "do_timer_create"
+    try:
+        timer_site = ret_after_first_bl(elf, symbols, funcs, timer_func, alloc)
+    except PortError:
+        # Newer Samsung 6.6 kernels split the allocation out of
+        # do_timer_create into alloc_posix_timer.
+        timer_func = "alloc_posix_timer"
+        timer_site = ret_after_first_bl(elf, symbols, funcs, timer_func, alloc)
+    add("STATIC_TIMER_SITE", timer_site,
+        f"return address of first bl kmem_cache_alloc in {timer_func}")
     add("TIMER_SITE_LOW16", timer_site & 0xFFFF, "STATIC_TIMER_SITE & 0xffff")
     # prepare_ro_creds is the Samsung KDP read-only cred allocator. Non-KDP
     # kernels do not have it, so disable the diagnostic cred_ro scan there.
@@ -911,7 +919,14 @@ def derive(elf: Elf, symbols: dict[str, tuple[int, str]], funcs: list[tuple[int,
     add("OFF_TASK_SECCOMP", btf_off("task_struct", "seccomp"), "offsetof(struct task_struct, seccomp)")
     add("OFF_TASK_SECCOMP_FILT", btf_off("task_struct", "seccomp") + btf_off("seccomp", "filter"), "seccomp + offsetof(struct seccomp, filter)")
     add("OFF_TASK_ATOMIC_FLAGS", btf_off("task_struct", "atomic_flags"), "offsetof(struct task_struct, atomic_flags)")
-    add("SELINUX_BLOB_OFF", btf_off("task_security_struct", "exec_sid"), "offsetof(struct task_security_struct, exec_sid)")
+    # 6.18 Android 17 kernels use lsm_security_struct instead of the
+    # per-module task_security_struct.
+    if "task_security_struct" in btf and "exec_sid" in btf["task_security_struct"].members:
+        selinux_blob = "task_security_struct"
+    else:
+        selinux_blob = "lsm_security_struct"
+    add("SELINUX_BLOB_OFF", btf_off(selinux_blob, "exec_sid"),
+        f"offsetof(struct {selinux_blob}, exec_sid)")
     add("STRUCT_PAGE_SIZE", btf_size("page"), "sizeof(struct page)")
     add("FOPS_SIZE", btf_size("file_operations"), "sizeof(struct file_operations)")
     add("IMG_MISC_FOPS_OFF", btf_off("miscdevice", "fops"), "offsetof(struct miscdevice, fops)")
