@@ -216,8 +216,14 @@ Use `--verified` only after a run succeeds on that firmware. A build without a
 `profile.json` or a matching `ksud` helper is not supported. Get the build id
 with `adb shell getprop ro.build.version.incremental`.
 
-`MEMSTART_PAGE` defaults to `0x80000` and is not derivable from firmware. Use
-`--memstart-page` if the board reports a different `memstart_addr`.
+The porter derives the struct layout offsets from the kernel BTF data and
+the arm64 vmemmap base from the kernel version and VA layout. Older profiles
+without these keys use the 6.1 and 6.6 defaults.
+
+`MEMSTART_PAGE` defaults to `0x80000` as an offline fallback. The payload
+measures `memstart_addr` at runtime from the calibrated base and uses the
+profile value only when that measurement is not available. Use
+`--memstart-page` to set a different fallback.
 
 ## Fallback root
 

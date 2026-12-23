@@ -1242,8 +1242,8 @@ def write_report(path: Path, build: str, model: str, soc: str, android: str,
         "  4. Verify on hardware; a port is never trusted until the chain completes.",
         "",
         "MEMSTART_PAGE is board runtime data.  The default 0x80000 matches the",
-        "verified S731B image; change it if the target board reports a different",
-        "memstart_addr.",
+        "verified S731B image and is a fallback only; the payload measures",
+        "memstart_addr at runtime from the calibrated base.",
         "",
     ]
     path.write_text("\n".join(lines))
@@ -1322,7 +1322,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--soc", help="override the detected SoC")
     p.add_argument("--android", help="override the detected Android version")
     p.add_argument("--memstart-page", default="0x80000",
-                   help="memstart_addr >> 12 (default: 0x80000)")
+                   help="fallback memstart_addr >> 12 (default: 0x80000)")
     p.add_argument("--verified", action="store_true",
                    help="mark the generated target entry as verified")
     p.add_argument("--force", action="store_true",
