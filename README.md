@@ -72,7 +72,7 @@ Supported builds:
 | `A376U1UES7BZK1` | SM-A376U1 | `A376EXXS3AZF6` | SM-A376E |
 | `X820XXSBEZK3` | SM-X820 | `M346BXXUEGZK2` | SM-M346B |
 | `A556EXXSECZDE` | SM-A556E | `X920XXSBEZK3` | SM-X920X |
-| `X926BXXUBEZK4` | SM-X926B |
+| `X926BXXUBEZK4` | SM-X926B | `S731BXXSCCZL1` | SM-S731B |
 
 Each build has a porter-generated `payloads/<BUILD>/profile.json`, and its
 kernel release needs a `payloads/ksud-<release>` helper. A
