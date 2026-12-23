@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from port_firmware import STATIC_DEFINES, write_offsets_header
+from port_firmware import LEGACY_LAYOUT, STATIC_DEFINES, write_offsets_header
 
 
 def main(argv: list[str]) -> int:
@@ -34,6 +34,9 @@ def main(argv: list[str]) -> int:
     for name, text in data["values"].items():
         suffix = STATIC_DEFINES[name][1] if name in STATIC_DEFINES else "ULL"
         values[name] = (int(text, 0), suffix)
+    for name, value in LEGACY_LAYOUT.items():
+        if name not in values:
+            values[name] = (value, "ULL")
 
     write_offsets_header(dst, data["build"], data["kernel"]["version"], values)
     print(dst)

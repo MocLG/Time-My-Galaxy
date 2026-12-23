@@ -63,6 +63,32 @@ STATIC_DEFINES = {
     "SELINUX_SID_KERNEL": (1, "U"),
 }
 
+# Layouts used by 6.1 and 6.6 kernels.  Older profiles carry no layout keys,
+# so profile_to_offsets.py fills them with these values.
+LEGACY_LAYOUT = {
+    "KITIMER_IT_OFF": 0x78,
+    "WR_PIPE_BUFS": 0xa8,
+    "WR_PIPE_HEAD": 0x60,
+    "WR_PIPE_TAIL": 0x64,
+    "WR_SI_COMPLETE": 0x30,
+    "WR_SI_PATH": 0x38,
+    "WR_SI_ARGV": 0x40,
+    "WR_SI_ENVP": 0x48,
+    "WR_SI_WAIT": 0x50,
+    "WR_SI_RETVAL": 0x54,
+    "WR_WQ_DFL_PWQ": 0xb0,
+    "WR_WQ_NUMA_PWQ0": 0x110,
+    "WR_FPWQ_WORK_COLOR": 0x10,
+    "WR_FPWQ_REF": 0x18,
+    "WR_FPWQ_FLIGHT": 0x1c,
+    "WR_FPWQ_ACTIVE": 0x5c,
+    "WR_FPWQ_MAX_ACTIVE": 0x60,
+    "WR_FPWQ_INACTIVE": 0x68,
+    "WR_FPWQ_PWQS_NODE": 0x78,
+    "WR_FPWQ_PENDING": 0,
+    "WR_FPWQ_MAYDAY": 0x88,
+}
+
 WARNINGS: list[str] = []
 
 
@@ -670,7 +696,8 @@ def cfg_bool(cfg: dict[str, str], key: str) -> bool | None:
     return value == "y"
 
 
-def derive_va_layout(cfg: dict[str, str]) -> tuple[int, int, int, list[str]]:
+def derive_va_layout(cfg: dict[str, str], kernel_version: str = "",
+                     struct_page_size: int = 64) -> tuple[int, int, int, list[str]]:
     notes: list[str] = []
     va_bits = None
     if "CONFIG_ARM64_VA_BITS" in cfg:
@@ -685,23 +712,37 @@ def derive_va_layout(cfg: dict[str, str]) -> tuple[int, int, int, list[str]]:
         va_bits = 39
         notes.append("CONFIG_ARM64_VA_BITS missing; assuming 39")
     page_shift = 12
-    try:
-        page_shift = int(cfg.get("CONFIG_ARM64_PAGE_SHIFT", "12"))
-    except ValueError:
-        pass
-    table = {
-        39: (0xFFFFFF8000000000, 0xFFFFFFFE00000000),
-        48: (0xFFFF000000000000, 0xFFFFEA0000000000),
-        52: (0xFFF0000000000000, 0xFFD4000000000000),
-    }
-    if va_bits in table:
-        linear, vmemmap = table[va_bits]
-        if va_bits != 39:
-            notes.append(f"VA_BITS={va_bits}: linear-map/vmemmap values are the standard arm64 layout")
+    if "CONFIG_ARM64_PAGE_SHIFT" in cfg:
+        try:
+            page_shift = int(cfg["CONFIG_ARM64_PAGE_SHIFT"])
+        except ValueError:
+            pass
+    elif cfg.get("CONFIG_ARM64_16K_PAGES") == "y":
+        page_shift = 14
+    elif cfg.get("CONFIG_ARM64_64K_PAGES") == "y":
+        page_shift = 16
+
+    match = re.search(r"(?:Linux version\s+)?(\d+)\.(\d+)", kernel_version or "")
+    version = (int(match.group(1)), int(match.group(2))) if match else None
+    linear = (-(1 << va_bits)) & MASK64
+    if version is not None and version >= (6, 12):
+        # Linux 6.12+ derives VMEMMAP_START from the linear map range:
+        # VMEMMAP_START = VMEMMAP_END - (range >> PAGE_SHIFT) * sizeof(page).
+        if va_bits > 48:
+            va_bits_min = 47 if page_shift == 14 else 48
+        else:
+            va_bits_min = va_bits
+        page_end = (-(1 << (va_bits_min - 1))) & MASK64
+        vmemmap_range = (page_end - linear) & MASK64
+        vmemmap_size = (vmemmap_range >> page_shift) * struct_page_size
+        vmemmap = (((-(1 << 30)) & MASK64) - vmemmap_size) & MASK64
     else:
-        linear = (-(1 << va_bits)) & MASK64
-        vmemmap = (-(1 << (va_bits - (page_shift - 6)))) & MASK64
-        notes.append(f"VA_BITS={va_bits}: using computed layout; verify on hardware")
+        if version is None:
+            notes.append("kernel version missing; assuming pre-6.12 arm64 memory layout")
+        vmemmap_shift = max(page_shift - 6, 0)
+        vmemmap = (-(1 << (va_bits - vmemmap_shift))) & MASK64
+    if va_bits != 39:
+        notes.append(f"VA_BITS={va_bits}: using computed arm64 layout; verify on hardware")
     return va_bits, linear, vmemmap, notes
 
 
@@ -759,7 +800,7 @@ def infer_soc(build: str) -> str:
 
 def derive(elf: Elf, symbols: dict[str, tuple[int, str]], funcs: list[tuple[int, str]],
            btf: dict[str, BtfType], cfg: dict[str, str], kernel: bytes,
-           memstart_page: int) -> tuple[dict[str, tuple[int, str]], dict[str, str], dict]:
+           memstart_page: int, kernel_version: str = "") -> tuple[dict[str, tuple[int, str]], dict[str, str], dict]:
     values: dict[str, tuple[int, str]] = {}
     how: dict[str, str] = {}
     missing: list[str] = []
@@ -908,6 +949,7 @@ def derive(elf: Elf, symbols: dict[str, tuple[int, str]], funcs: list[tuple[int,
 
     # Struct sizes / member offsets from BTF.
     add("TIMER_ALLOC", btf_size("k_itimer"), "sizeof(struct k_itimer)")
+    add("KITIMER_IT_OFF", btf_off("k_itimer", "it"), "offsetof(struct k_itimer, it)")
     add("TASK_ALLOC_BYTES", btf_size("task_struct"), "sizeof(struct task_struct)")
     cred_req = btf_size("pipe_inode_info")
     add("CRED_REQ", cred_req, "sizeof(struct pipe_inode_info) (kmalloc request)")
@@ -927,6 +969,48 @@ def derive(elf: Elf, symbols: dict[str, tuple[int, str]], funcs: list[tuple[int,
         selinux_blob = "lsm_security_struct"
     add("SELINUX_BLOB_OFF", btf_off(selinux_blob, "exec_sid"),
         f"offsetof(struct {selinux_blob}, exec_sid)")
+    # Wroot worker and pipe layout.  Linux 6.18 moves pipe head and tail
+    # into an anonymous union, so the BTF parser sees no named members; the
+    # pair sits directly before max_usage in both layouts.
+    pii = btf.get("pipe_inode_info")
+    if pii is not None and "head" in pii.members and "tail" in pii.members:
+        add("WR_PIPE_HEAD", pii.members["head"][0], "offsetof(struct pipe_inode_info, head)")
+        add("WR_PIPE_TAIL", pii.members["tail"][0], "offsetof(struct pipe_inode_info, tail)")
+    else:
+        max_usage = btf_off("pipe_inode_info", "max_usage")
+        add("WR_PIPE_HEAD", max_usage - 8, "head in pipe_inode_info head/tail union (max_usage - 8)")
+        add("WR_PIPE_TAIL", max_usage - 4, "tail in pipe_inode_info head/tail union (max_usage - 4)")
+    add("WR_PIPE_BUFS", btf_off("pipe_inode_info", "bufs"), "offsetof(struct pipe_inode_info, bufs)")
+    si_offsets = {
+        "WR_SI_COMPLETE": "complete",
+        "WR_SI_PATH": "path",
+        "WR_SI_ARGV": "argv",
+        "WR_SI_ENVP": "envp",
+        "WR_SI_WAIT": "wait",
+        "WR_SI_RETVAL": "retval",
+    }
+    for macro, member in si_offsets.items():
+        add(macro, btf_off("subprocess_info", member), f"offsetof(struct subprocess_info, {member})")
+    add("WR_WQ_DFL_PWQ", btf_off("workqueue_struct", "dfl_pwq"), "offsetof(struct workqueue_struct, dfl_pwq)")
+    wq = btf.get("workqueue_struct")
+    numa_pwq = wq.members["numa_pwq_tbl"][0] if wq and "numa_pwq_tbl" in wq.members else 0
+    add("WR_WQ_NUMA_PWQ0", numa_pwq, "offsetof(struct workqueue_struct, numa_pwq_tbl) (0 when absent)")
+    pwq = btf.get("pool_workqueue")
+    pwq_offsets = {
+        "WR_FPWQ_WORK_COLOR": "work_color",
+        "WR_FPWQ_REF": "refcnt",
+        "WR_FPWQ_FLIGHT": "nr_in_flight",
+        "WR_FPWQ_ACTIVE": "nr_active",
+        "WR_FPWQ_INACTIVE": "inactive_works",
+        "WR_FPWQ_PWQS_NODE": "pwqs_node",
+        "WR_FPWQ_MAYDAY": "mayday_node",
+    }
+    for macro, member in pwq_offsets.items():
+        add(macro, btf_off("pool_workqueue", member), f"offsetof(struct pool_workqueue, {member})")
+    for macro, member in (("WR_FPWQ_MAX_ACTIVE", "max_active"),
+                          ("WR_FPWQ_PENDING", "pending_node")):
+        off = pwq.members[member][0] if pwq and member in pwq.members else 0
+        add(macro, off, f"offsetof(struct pool_workqueue, {member}) (0 when absent)")
     add("STRUCT_PAGE_SIZE", btf_size("page"), "sizeof(struct page)")
     add("FOPS_SIZE", btf_size("file_operations"), "sizeof(struct file_operations)")
     add("IMG_MISC_FOPS_OFF", btf_off("miscdevice", "fops"), "offsetof(struct miscdevice, fops)")
@@ -977,7 +1061,8 @@ def derive(elf: Elf, symbols: dict[str, tuple[int, str]], funcs: list[tuple[int,
     add("FULLCAP", (1 << (cap_value + 1)) - 1, f"(1 << (cap_last_cap + 1)) - 1; cap_last_cap={cap_value}", "ULL")
 
     # VA layout and board address.
-    va_bits, linear, vmemmap, notes = derive_va_layout(cfg)
+    page_struct_size = btf["page"].size if "page" in btf else 64
+    va_bits, linear, vmemmap, notes = derive_va_layout(cfg, kernel_version, page_struct_size)
     for note in notes:
         warn(note)
     add("LINEAR_MAP_BASE", linear, f"arm64 PAGE_OFFSET for VA_BITS={va_bits}")
@@ -1016,9 +1101,16 @@ def write_offsets_header(path: Path, build: str, kernel_version: str,
                          values: dict[str, tuple[int, str]]) -> None:
     guard = re.sub(r"[^A-Za-z0-9_]", "_", build)
     order = [
-        "STATIC_TIMER_SITE", "TIMER_SITE_LOW16", "TIMER_ALLOC",
+        "STATIC_TIMER_SITE", "TIMER_SITE_LOW16", "TIMER_ALLOC", "KITIMER_IT_OFF",
         "LINEAR_MAP_BASE", "VMEMMAP_BASE", "MEMSTART_PAGE", "STRUCT_PAGE_SIZE",
         "ANON_PIPE_BUF_OPS_STATIC", "WR_PIPE_FAKE_OFF",
+        "WR_PIPE_BUFS", "WR_PIPE_HEAD", "WR_PIPE_TAIL",
+        "WR_SI_COMPLETE", "WR_SI_PATH", "WR_SI_ARGV", "WR_SI_ENVP",
+        "WR_SI_WAIT", "WR_SI_RETVAL",
+        "WR_WQ_DFL_PWQ", "WR_WQ_NUMA_PWQ0",
+        "WR_FPWQ_WORK_COLOR", "WR_FPWQ_REF", "WR_FPWQ_FLIGHT",
+        "WR_FPWQ_ACTIVE", "WR_FPWQ_MAX_ACTIVE", "WR_FPWQ_INACTIVE",
+        "WR_FPWQ_PWQS_NODE", "WR_FPWQ_PENDING", "WR_FPWQ_MAYDAY",
         "CRED_REQ", "CRED_ALLOC", "CRED_RO_SITE_LOW21",
         "SELINUX_STATE_STATIC", "PANIC_ON_WARN_STATIC", "SYSCTL_BOOTID_STATIC",
         "CRED_UID_OFF", "CRED_EUID_OFF", "CRED_CAPEFF_OFF",
@@ -1344,7 +1436,7 @@ def main(argv: list[str] | None = None) -> int:
     if kernel_version == "unknown":
         warn("kernel version string not found")
 
-    values, how, meta = derive(elf, symbols, funcs, btf, cfg, kernel, memstart_page)
+    values, how, meta = derive(elf, symbols, funcs, btf, cfg, kernel, memstart_page, kernel_version)
 
     model = args.model or infer_model(build)
     soc = args.soc or infer_soc(build)
