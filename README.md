@@ -75,7 +75,7 @@ Supported builds:
 | `X926BXXUBEZK4` | SM-X926B | `S731BXXSCCZL1` | SM-S731B |
 | `F971BXXS4AZK5` | SM-F971B | `F971BXXU3AZJ8` | SM-F971B |
 | `A065FXXUBCZD2` | SM-A065F | `A075FXXS8DZL1` | SM-A075F |
-| `A076BXXS6CZK4` | SM-A076B | | |
+| `A076BXXS6CZK4` | SM-A076B | `F971BXXS5AZL5` | SM-F971B |
 
 Each build has a porter-generated `payloads/<BUILD>/profile.json`, and its
 kernel release needs a `payloads/ksud-<release>` helper. Kernels with the Rust
