@@ -20,6 +20,7 @@ final class Diagnostics {
 
     private static final String[] FILES = {
             "run.log", "wr_load.log", "wr_exec.log", "wr_load.sh",
+            "prev_panic.log",
     };
 
     private Diagnostics() {

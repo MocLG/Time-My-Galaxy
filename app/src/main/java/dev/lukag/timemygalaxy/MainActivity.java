@@ -1456,6 +1456,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 if (done) {
                     outcome = "done";
                     appendLog("[+] helper reached done after " + elapsed + "s\n");
+                    disablePanicOnOops();
                     String id = captureShell("su -c " + quote("id"), 20000L).trim();
                     appendLog("[*] su -c id: " + id + "\n");
                     if (id.contains("uid=0")) {
@@ -2037,16 +2038,19 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
      * built-in value of 1.
      */
     private void disablePanicOnOops() {
-        String before = captureShell(
-                "su -c " + quote("cat /proc/sys/kernel/panic_on_oops"), 15000L).trim();
+        String before = sysctlValue("cat /proc/sys/kernel/panic_on_oops");
         captureShell("su -c " + quote("echo 0 > /proc/sys/kernel/panic_on_oops"),
                 15000L);
-        String after = captureShell(
-                "su -c " + quote("cat /proc/sys/kernel/panic_on_oops"), 15000L).trim();
+        String after = sysctlValue("cat /proc/sys/kernel/panic_on_oops");
         appendLog("[i] panic_on_oops " + before + " -> " + after + "\n");
         if (!"0".equals(after)) {
             appendLog("[!] panic_on_oops is not 0; killing the parked run will reboot\n");
         }
+    }
+
+    private String sysctlValue(String command) {
+        String out = captureShell("su -c " + quote(command), 15000L).trim();
+        return out.isEmpty() || out.startsWith("error:") ? "?" : out;
     }
 
     /**
