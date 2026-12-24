@@ -1,0 +1,59 @@
+name: Awaiting response
+
+on:
+  issue_comment:
+    types: [created, deleted]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: awaiting-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  update-label:
+    if: ${{ !github.event.issue.pull_request }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const maintainer = 'MocLG';
+            const label = 'Awaiting...';
+
+            const params = {
+              ...context.repo,
+              issue_number: context.issue.number
+            };
+
+            const { data: issue } =
+              await github.rest.issues.get(params);
+
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              { ...params, per_page: 100 }
+            );
+
+            const latestAuthor =
+              comments.at(-1)?.user?.login ?? issue.user.login;
+
+            const awaiting =
+              latestAuthor.toLowerCase() === maintainer.toLowerCase();
+
+            const hasLabel =
+              issue.labels.some(l => l.name === label);
+
+            if (awaiting && !hasLabel) {
+              await github.rest.issues.addLabels({
+                ...params,
+                labels: [label]
+              });
+            } else if (!awaiting && hasLabel) {
+              await github.rest.issues.removeLabel({
+                ...params,
+                name: label
+              });
+            }
+
