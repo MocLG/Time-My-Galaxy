@@ -110,12 +110,34 @@ final class DfRoot {
                 + ", android " + Build.VERSION.RELEASE + ", patch "
                 + Build.VERSION.SECURITY_PATCH + "\n");
 
-        // The hook runs inside init's LOG path, so an Off log buffer stops
-        // the trigger before it can fire; set it to any other value first.
-        String logTag = property("persist.log.tag", "");
-        if (!logTag.isEmpty() && Character.toUpperCase(logTag.charAt(0)) == 'S') {
-            log.line("[!] Developer options > Log buffer size is Off. "
-                    + "Set it to any other value and run again.\n");
+        // The hook runs inside init's LOG path: at SILENT level liblog returns
+        // before the libc++ stream is built, so the hook never fires. Print
+        // what the device holds, try to lift log.tag, and stop only when init
+        // would still be silent afterwards.
+        String logTag = getprop(shell, "log.tag");
+        String persistLogTag = getprop(shell, "persist.log.tag");
+        String initLogTag = getprop(shell, "log.tag.init");
+        String persistLogSize = getprop(shell, "persist.logd.size");
+        log.line("[i] log properties: log.tag=" + show(logTag)
+                + ", persist.log.tag=" + show(persistLogTag)
+                + ", log.tag.init=" + show(initLogTag)
+                + ", persist.logd.size=" + show(persistLogSize) + "\n");
+        shell.run("setprop log.tag VERBOSE 2>&1", 15_000L);
+        String lifted = getprop(shell, "log.tag");
+        if ("VERBOSE".equals(lifted)) {
+            log.line("[i] log.tag set to VERBOSE\n");
+        } else {
+            log.line("[!] setprop log.tag VERBOSE refused (log.tag="
+                    + show(lifted) + ")\n");
+        }
+        String effective = !initLogTag.isEmpty() ? initLogTag
+                : !lifted.isEmpty() ? lifted
+                : !logTag.isEmpty() ? logTag
+                : persistLogTag;
+        if (silent(effective)) {
+            log.line("[!] log level is " + show(effective) + " (SILENT), so init's "
+                    + "LOG path cannot reach the hook. Change Developer options > "
+                    + "Logger buffer sizes, then run again.\n");
             return 2;
         }
 
@@ -310,14 +332,29 @@ final class DfRoot {
         return process.waitFor();
     }
 
-    private static String property(String key, String fallback) {
-        try {
-            Class<?> cls = Class.forName("android.os.SystemProperties");
-            return (String) cls.getMethod("get", String.class, String.class)
-                    .invoke(null, key, fallback);
-        } catch (Exception e) {
-            return fallback;
+    /** One property through the shell, trimmed; empty when it has no value. */
+    private static String getprop(Shell shell, String key) {
+        String out = shell.run("getprop " + key + " 2>/dev/null", 15_000L);
+        if (out == null) {
+            return "";
         }
+        for (String line : out.split("\\R")) {
+            line = line.trim();
+            if (!line.isEmpty() && !line.startsWith("error: ")) {
+                return line;
+            }
+        }
+        return "";
+    }
+
+    /** True for S/SILENT, the level where init's LOG macros do nothing. */
+    private static boolean silent(String level) {
+        return level != null && !level.isEmpty()
+                && Character.toUpperCase(level.charAt(0)) == 'S';
+    }
+
+    private static String show(String value) {
+        return value == null || value.isEmpty() ? "(empty)" : value;
     }
 
     private static String hex(byte[] bytes) {
