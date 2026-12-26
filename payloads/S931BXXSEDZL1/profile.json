@@ -2551,7 +2551,7 @@
     "WR_WQ_DFL_PWQ": "0xb0",
     "WR_WQ_NUMA_PWQ0": "0x0"
   },
-  "verified": false,
+  "verified": true,
   "warnings": [
     "MEMSTART_PAGE is board runtime data; using 0x80000 (change with --memstart-page if needed)"
   ]
