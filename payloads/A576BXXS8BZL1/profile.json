@@ -2644,7 +2644,7 @@
     "WR_WQ_DFL_PWQ": "0xc0",
     "WR_WQ_NUMA_PWQ0": "0x0"
   },
-  "verified": false,
+  "verified": true,
   "warnings": [
     "ashmem_miscs absent; setting IMG_ASHMEM_MISC=0 for wroot-only profile",
     "ashmem_fops absent; setting IMG_ASHMEM_FOPS=0 for wroot-only profile",
