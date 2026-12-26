@@ -6,6 +6,7 @@ Inputs (all tracked in the repository):
     payloads/<BUILD>/profile.json   porter output for that firmware
     payloads/ksud-<KERNEL>          KernelSU helper for that kernel release
     payloads/ksud-next-<KERNEL>     optional KernelSU-Next helper for it
+    payloads/ksud-nova-<KERNEL>     optional SukiSU Nova helper for it
 
 Built binaries (from exploit/build.sh):
 
@@ -34,7 +35,7 @@ import time
 import zipfile
 
 CORE = ("wr_timerfd", "wr_exec", "ksud", "profile.json")
-EXECUTABLE = {"wr_timerfd", "wr_exec", "ksud", "ksud-next"}
+EXECUTABLE = {"wr_timerfd", "wr_exec", "ksud", "ksud-next", "ksud-nova"}
 SCHEMA = 1
 
 
@@ -128,10 +129,15 @@ def main():
             if not os.path.isfile(path):
                 sys.exit(f"{build}: missing {name} at {path}")
 
-        # A Next helper makes the bundle serve both providers.
+        # Nova helper makes the bundle serve both providers.
         names = list(CORE)
         providers = ["kernelsu"]
         next_ksud = os.path.join(root, "payloads", f"ksud-next-{release}")
+        nova_ksud = os.path.join(root, "payloads", f"ksud-nova-{release}")
+        if os.path.isfile(nova_ksud):
+            entries["ksud-nova"] = nova_ksud
+            names.append("ksud-nova")
+            providers.append("kernelsu-nova")
         if os.path.isfile(next_ksud):
             entries["ksud-next"] = next_ksud
             names.append("ksud-next")

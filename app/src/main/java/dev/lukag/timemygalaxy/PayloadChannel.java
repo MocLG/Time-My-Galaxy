@@ -320,6 +320,11 @@ final class PayloadChannel {
             throw new IOException("payload advertises " + Provider.NEXT_ID
                     + " but is missing " + Provider.NEXT.payloadFile);
         }
+        if (providers.contains(Provider.NOVA_ID)
+                && !hashes.containsKey(Provider.NOVA.payloadFile)) {
+            throw new IOException("payload advertises " + Provider.NOVA_ID
+                    + " but is missing " + Provider.NOVA.payloadFile);
+        }
         return new Manifest(json, raw, signature, build, zipName, zipSha, hashes,
                 providers);
     }

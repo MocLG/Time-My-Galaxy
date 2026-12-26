@@ -13,6 +13,7 @@ final class Provider {
     static final String LEGACY_ID = "kernelsu";
     static final String NEXT_ID = "kernelsu-next";
     static final String SAMSUNG_ID = "kernelsu-samsung";
+    static final String NOVA_ID = "kernelsu-nova";
 
     final String id;
     final String label;
@@ -77,12 +78,28 @@ final class Provider {
             "761dffad54ae080a4977971db7b04e2fc65c2d9b5e2336accca4a85661290a69",
             7_607_475L);
 
+    /**
+     * SukiSU Nova (formerly SukiSU Ultra). Uses the same ksud binary as legacy
+     * but has a different package name and version code.
+     */
+    static final Provider NOVA = new Provider(
+            NOVA_ID, "SukiSU Nova", "com.sukisu.nova", 35000L, "v3.0.0", "3.0.0",
+            "ksud-nova", "--allow-shell",
+            "SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk",
+            "https://github.com/SukiSU-Nova/SukiSU-Nova/releases/download/v3.0.0/"
+                    + "SukiSU_Nova_v3.0.0_35000-arm64-v8a-release.apk",
+            "1202adb835a64d8b3df703da7884a2966f8728c131cffb29fb5f48d31d81ac85",
+            12_016_450L);
+
     static Provider of(String id) {
         if (NEXT_ID.equals(id)) {
             return NEXT;
         }
         if (SAMSUNG_ID.equals(id)) {
             return SAMSUNG;
+        }
+        if (NOVA_ID.equals(id)) {
+            return NOVA;
         }
         return LEGACY;
     }
@@ -98,11 +115,19 @@ final class Provider {
                 .putString(PREF, provider.id).apply();
     }
 
+    boolean isLegacy() {
+        return LEGACY_ID.equals(id);
+    }
+
     boolean isNext() {
         return NEXT_ID.equals(id);
     }
 
     boolean isSamsung() {
         return SAMSUNG_ID.equals(id);
+    }
+
+    boolean isNova() {
+        return NOVA_ID.equals(id);
     }
 }
