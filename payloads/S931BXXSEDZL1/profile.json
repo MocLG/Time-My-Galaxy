@@ -2472,6 +2472,7 @@
     "CRED_REQ": "0xb8",
     "CRED_RO_SITE_LOW21": "0x1e8b44",
     "CRED_UID_OFF": "0x8",
+    "DIRECT_IMAGE_READ": "1",
     "EXEC_WORK_STATIC": "0xffffffc0800d1a94",
     "FOPS_OFF_COMPAT": "0x50",
     "FOPS_OFF_FDINFO": "0xd8",
