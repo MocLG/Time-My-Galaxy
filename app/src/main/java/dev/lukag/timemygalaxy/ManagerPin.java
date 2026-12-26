@@ -158,7 +158,8 @@ final class ManagerPin {
      * same su path and module tree. Best effort, never fails the pin.
      */
     private static void removeOther(Provider provider, Shell shell, Log log) {
-        Provider[] all = {Provider.LEGACY, Provider.NEXT, Provider.SAMSUNG};
+        Provider[] all = {Provider.LEGACY, Provider.NEXT, Provider.SAMSUNG,
+                Provider.NOVA};
         for (Provider other : all) {
             // The Samsung fork shares its package with stock KernelSU, so it is
             // already gone when this ran: the install above replaced it.

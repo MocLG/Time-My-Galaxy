@@ -26,10 +26,12 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -52,6 +54,7 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -120,7 +123,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private Button checkButton;
     private TextView commandOutput;
     private MaterialSwitch darkSwitch;
-    private MaterialSwitch providerSwitch;
+    private Spinner providerSpinner;
     private MaterialSwitch modulesSwitch;
     private MaterialSwitch autoSoftRebootSwitch;
     private MaterialSwitch forceDirtyFragSwitch;
@@ -148,7 +151,6 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
 
     private volatile boolean ksuReady;
     private boolean darkTheme;
-    private boolean providerSync;
     private boolean followLogs = true;
     private boolean autoRequested;
     private int ansiDefaultColor = 0xFFF0F0F0;
@@ -410,7 +412,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         commandButton = view.findViewById(R.id.commandButton);
         checkButton = view.findViewById(R.id.checkButton);
         darkSwitch = view.findViewById(R.id.darkSwitch);
-        providerSwitch = view.findViewById(R.id.providerSwitch);
+        providerSpinner = view.findViewById(R.id.providerSpinner);
         modulesSwitch = view.findViewById(R.id.modulesSwitch);
         autoSoftRebootSwitch = view.findViewById(R.id.autoSoftRebootSwitch);
         autoRootSwitch = view.findViewById(R.id.autoRootSwitch);
@@ -476,33 +478,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
             recreate();
         });
 
-        providerSwitch.setChecked(Provider.selected(this) == Provider.NEXT);
-        providerSwitch.setOnCheckedChangeListener((button, checked) -> {
-            if (providerSync) {
-                return;
-            }
-            Provider wanted = checked ? Provider.NEXT : Provider.LEGACY;
-            Targets.Target current = target;
-            if (checked && (current == null
-                    || !current.providers.contains(Provider.NEXT_ID))) {
-                providerSync = true;
-                providerSwitch.setChecked(false);
-                providerSync = false;
-                new MaterialAlertDialogBuilder(this)
-                        .setTitle("KernelSU-Next not in this payload")
-                        .setMessage("The loaded payload does not carry ksud-next. "
-                                + "Refresh the payload (tap the build chip) or update "
-                                + "the app first.")
-                        .setPositiveButton("OK", null)
-                        .show();
-                return;
-            }
-            Provider.select(this, wanted);
-            appendLog("[i] provider: " + wanted.label + " (" + wanted.versionName + ")\n");
-            refreshManagerStatus();
-            refreshStatus();
-            checkStaged();
-        });
+        setupProviderSpinner();
 
         aboutText.setText("Time My Galaxy " + BuildConfig.VERSION_NAME
                 + " (" + BuildConfig.VERSION_CODE + ")\nCommit " + BuildConfig.GIT_COMMIT
@@ -573,8 +549,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         if (customButton != null) {
             customButton.setEnabled(!busy.get());
         }
-        if (providerSwitch != null) {
-            providerSwitch.setEnabled(!busy.get());
+        if (providerSpinner != null) {
+            providerSpinner.setEnabled(!busy.get());
         }
         if (gateCard != null) {
             // The plant is marked at launch, so keep the warning hidden until
@@ -956,6 +932,80 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         return custom != null ? custom : Provider.selected(this);
     }
 
+    /**
+     * The provider list is fixed; a payload that does not carry the chosen
+     * daemon keeps the old selection, exactly as the switch did for Next.
+     */
+    private void setupProviderSpinner() {
+        if (providerSpinner == null) {
+            return;
+        }
+        Provider[] choices = {Provider.LEGACY, Provider.NEXT, Provider.NOVA};
+        List<String> labels = new ArrayList<>();
+        for (Provider provider : choices) {
+            labels.add(provider.label);
+        }
+        providerSpinner.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_dropdown_item, labels));
+        setProviderSpinnerSelection(Provider.selected(this));
+        providerSpinner.setOnItemSelectedListener(
+                new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> parent, View view,
+                    int position, long id) {
+                Provider wanted = choices[position];
+                Targets.Target current = target;
+                if (!wanted.isLegacy()
+                        && (current == null || !current.providers.contains(wanted.id))) {
+                    revertProviderSelection();
+                    new MaterialAlertDialogBuilder(MainActivity.this)
+                            .setTitle(wanted.label + " not in this payload")
+                            .setMessage("The loaded payload does not carry "
+                                    + wanted.payloadFile + ". Refresh the payload "
+                                    + "(tap the build chip) or update the app first.")
+                            .setPositiveButton("OK", null)
+                            .show();
+                    return;
+                }
+                Provider.select(MainActivity.this, wanted);
+                appendLog("[i] provider: " + wanted.label + " ("
+                        + wanted.versionName + ")\n");
+                refreshProviderNote();
+                refreshManagerStatus();
+                refreshStatus();
+                checkStaged();
+            }
+
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {
+            }
+        });
+        refreshProviderNote();
+    }
+
+    private void setProviderSpinnerSelection(Provider provider) {
+        if (providerSpinner == null) {
+            return;
+        }
+        int position = provider.isNova() ? 2 : provider.isNext() ? 1 : 0;
+        providerSpinner.setSelection(position, false);
+        refreshProviderNote();
+    }
+
+    private void revertProviderSelection() {
+        setProviderSpinnerSelection(Provider.selected(this));
+    }
+
+    private void refreshProviderNote() {
+        if (providerNote == null) {
+            return;
+        }
+        Provider selected = activeProvider();
+        providerNote.setText("KernelSU v3.2.5 · KernelSU-Next v3.4.2 · "
+                + Provider.NOVA.label + " " + Provider.NOVA.versionName
+                + " · using " + selected.label);
+    }
+
     private void pickCustomZip() {
         if (busy.get()) {
             return;
@@ -995,10 +1045,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                     customProvider = loaded.provider;
                     target = loaded.target;
                     Provider.select(this, loaded.provider);
-                    if (providerSwitch != null) {
-                        providerSync = true;
-                        providerSwitch.setChecked(loaded.provider == Provider.NEXT);
-                        providerSync = false;
+                    if (providerSpinner != null) {
+                        setProviderSpinnerSelection(loaded.provider);
                     }
                     gateResult = DeviceGate.check(target);
                     appendLog("[+] custom: " + CustomPayload.describe(loaded) + "\n");
@@ -1406,7 +1454,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 while (true) {
                     logTail = captureShell("tail -c 4096 " + quote(LOAD_LOG)
                             + " 2>/dev/null", 8000L);
-                    if (!logTail.startsWith("error:") && logTail.contains("done")) {
+                    if (!logTail.startsWith("error:")
+                            && (logTail.contains("done") || lateLoadLanded(logTail))) {
                         done = true;
                         break;
                     }
@@ -1450,7 +1499,8 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
                 if (!done) {
                     logTail = captureShell("tail -c 4096 " + quote(LOAD_LOG)
                             + " 2>/dev/null", 8000L);
-                    done = !logTail.startsWith("error:") && logTail.contains("done");
+                    done = !logTail.startsWith("error:")
+                            && (logTail.contains("done") || lateLoadLanded(logTail));
                 }
 
                 if (done) {
@@ -2081,6 +2131,20 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
 
     private String captureShell(String command, long timeoutMs) {
         return captureShell(command, timeoutMs, PayloadStore.REMOTE_DIR);
+    }
+
+    /**
+     * SukiSU Nova's late-load loads the module and returns Ok, but the
+     * wr_load.sh shell is gone right then and never writes its trailing
+     * "late_rc=.../done" lines. A live kernelsu module after the log showed
+     * the late-load invocation is the same success signal.
+     */
+    private boolean lateLoadLanded(String logTail) {
+        if (logTail.contains("error:") || !logTail.contains("late-load:")) {
+            return false;
+        }
+        String out = captureShell("grep -q kernelsu /proc/modules 2>/dev/null && echo 1", 5000L);
+        return out.trim().equals("1");
     }
 
     /**

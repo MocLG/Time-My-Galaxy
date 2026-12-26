@@ -5,8 +5,9 @@ Payloads are keyed by the Samsung PDA string from
 `ro.build.version.incremental`.
 
 The exploit runs as the Android shell user (uid 2000) and loads the selected
-provider, KernelSU 3.2.5 (`me.weishu.kernelsu`) or KernelSU-Next 3.4.2
-(`com.rifsxd.ksunext`). It never runs inside the app sandbox. The shell comes
+provider, KernelSU 3.2.5 (`me.weishu.kernelsu`), KernelSU-Next 3.4.2
+(`com.rifsxd.ksunext`) or SukiSU Nova 3.0.0 (`com.sukisu.nova`). It never runs
+inside the app sandbox. The shell comes
 from the app's own adb port when that is set up, and from Shizuku otherwise, so
 only the first run on a device needs Shizuku.
 
@@ -21,6 +22,7 @@ has three pages: Exploit, Tools, and History.
 - `payloads/<BUILD>/profile.json` per-build profile
 - `payloads/ksud-<release>` KernelSU helper per kernel release
 - `payloads/ksud-next-<release>` KernelSU-Next helper per kernel release
+- `payloads/ksud-nova-<release>` SukiSU Nova helper per kernel release
 - `exploit/` payload sources and build script
 - `tools/` firmware porting and packing scripts
 
@@ -85,9 +87,10 @@ Each build has a porter-generated `payloads/<BUILD>/profile.json`, and its
 kernel release needs a `payloads/ksud-<release>` helper. Kernels with the Rust
 ashmem driver have their unused `IMG_ASHMEM_*` offsets stubbed to 0 and work
 with the wroot pipe path only. A
-`payloads/ksud-next-<release>` helper adds the KernelSU-Next provider to the
-same release. The packer keys both helpers by kernel release, so one file
-covers every build with the same kernel. The app downloads only
+`payloads/ksud-next-<release>` helper adds the KernelSU-Next provider and a
+`payloads/ksud-nova-<release>` helper adds SukiSU Nova to the same release.
+The packer keys all three helpers by kernel release, so one file covers every
+build with the same kernel. The app downloads only
 the manifest and bundle for the running build, verifies the signature and file
 hashes, and stores them in app-private storage. If the server is unreachable,
 the last saved bundle is verified again and used, so the first run needs
@@ -134,14 +137,19 @@ again before each attempt. It needs root, changes only that byte, and is an
 undocumented Samsung interface: it may not work everywhere and does not unlock
 the bootloader.
 
-**KernelSU-Next** on Tools selects the provider: it decides which `ksud` is
-staged, the late-load arguments, and which manager is pinned. It is offered only
-when the bundle carries `ksud-next`.
+**Provider** on Tools selects KernelSU, KernelSU-Next or SukiSU Nova: it decides
+which `ksud` is staged and which manager is pinned. Next and Nova are offered
+only when the bundle carries `ksud-next` / `ksud-nova`; those two modules are
+built with the Samsung KDP/RKP/DEFEX patch (live text patching disabled, KDP
+credential path and DEFEX sync, kretprobe sucompat fallback), because the stock
+modules hang in `ksu_patch_text()` on Samsung rodata; see
+`tools/samsung-patches/README.md` for the patch and the build recipe.
 
 **Load custom zip** runs a bundle you supply, once. It holds `wr_timerfd`,
-`wr_exec`, one of `ksud` / `ksud-next`, optionally `profile.json` and `tmg.json`
-(`{"build": "...", "flavor": "kernelsu" | "kernelsu-next"}`), is checked for
-structure and hashes, and is deleted after the run.
+`wr_exec`, one of `ksud` / `ksud-next` / `ksud-nova`, optionally `profile.json`
+and `tmg.json` (`{"build": "...", "flavor": "kernelsu" | "kernelsu-next" |
+"kernelsu-nova"}`), is checked for structure and hashes, and is deleted after
+the run.
 
 **Supported builds** lists the signed index, marks verified, untested and
 current builds, and falls back to the running build offline; tap a row to copy
