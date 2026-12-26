@@ -45,48 +45,46 @@ final class DownloadMode {
             return known() && lock == 1 && maintenance == 0 && at == 0;
         }
 
-        String text() {
+        String text(Context context) {
             switch (state) {
                 case "unsupported":
-                    return "Not available on this firmware";
+                    return context.getString(R.string.dm_unsupported);
                 case "no-vault":
-                    return "No DMC vault on this firmware";
+                    return context.getString(R.string.dm_no_vault);
                 case "uid-failed":
-                    return "Could not switch to the system uid";
+                    return context.getString(R.string.dm_uid_failed);
                 case "read-failed":
-                    return "Could not read the vault" + errorSuffix();
+                    return context.getString(R.string.dm_read_failed, errorSuffix(context));
                 case "write-failed":
-                    return "The vault refused the write" + errorSuffix();
+                    return context.getString(R.string.dm_write_failed, errorSuffix(context));
                 case "verify-failed":
-                    return "The write did not stick";
+                    return context.getString(R.string.dm_verify_failed);
                 case "malformed":
-                    return "The vault record has an unknown shape";
+                    return context.getString(R.string.dm_malformed);
                 case "bad-mode":
-                    return "Internal error";
+                    return context.getString(R.string.dm_bad_mode);
                 case "no-answer":
-                    return firstLine(raw);
+                    return firstLine(context, raw);
                 default:
                     break;
             }
             if (!known()) {
-                return "Unknown (" + state + ")";
+                return context.getString(R.string.dm_unknown, state);
             }
-            String flags = "lock=" + lock + ", maintenance=" + maintenance
-                    + ", at=" + at;
             if (at == 1) {
-                return "Allowed · " + flags;
+                return context.getString(R.string.dm_allowed, lock, maintenance, at);
             }
             if (gated()) {
-                return "D2 blocked · " + flags;
+                return context.getString(R.string.dm_d2_blocked, lock, maintenance, at);
             }
             if (lock == 0) {
-                return "Not gated · " + flags;
+                return context.getString(R.string.dm_not_gated, lock, maintenance, at);
             }
-            return "Not authorized · " + flags;
+            return context.getString(R.string.dm_not_authorized, lock, maintenance, at);
         }
 
-        private String errorSuffix() {
-            return err < 0 ? "" : " (err " + err + ")";
+        private String errorSuffix(Context context) {
+            return err < 0 ? "" : context.getString(R.string.dm_error_suffix, err);
         }
     }
 
@@ -156,14 +154,14 @@ final class DownloadMode {
         return new Status("no-answer", -1, -1, -1, -1, text);
     }
 
-    private static String firstLine(String text) {
+    private static String firstLine(Context context, String text) {
         String value = text == null ? "" : text.trim();
         int newline = value.indexOf('\n');
         if (newline >= 0) {
             value = value.substring(0, newline).trim();
         }
         if (value.isEmpty()) {
-            return "No answer";
+            return context.getString(R.string.dm_no_answer_empty);
         }
         return value.length() > 160 ? value.substring(0, 160) + "..." : value;
     }
