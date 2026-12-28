@@ -108,6 +108,9 @@
     <string name="language_system">System</string>
     <string name="language_en">English</string>
     <string name="language_pt">Português (Brasil)</string>
+    <string name="language_es">Español</string>
+    <string name="language_fr">Français</string>
+    <string name="language_de">Deutsch</string>
 
     <!-- Dialogs -->
     <string name="confirm_dm_title">Authorize download mode?</string>

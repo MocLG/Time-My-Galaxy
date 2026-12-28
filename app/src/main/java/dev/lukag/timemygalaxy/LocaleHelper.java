@@ -18,6 +18,9 @@ final class LocaleHelper {
     static final String TAG_SYSTEM = "";
     static final String TAG_ENGLISH = "en";
     static final String TAG_PORTUGUESE = "pt";
+    static final String TAG_SPANISH = "es";
+    static final String TAG_FRENCH = "fr";
+    static final String TAG_GERMAN = "de";
 
     private LocaleHelper() {
     }
@@ -39,6 +42,15 @@ final class LocaleHelper {
         }
         if ("en".equalsIgnoreCase(language)) {
             return TAG_ENGLISH;
+        }
+        if ("es".equalsIgnoreCase(language)) {
+            return TAG_SPANISH;
+        }
+        if ("fr".equalsIgnoreCase(language)) {
+            return TAG_FRENCH;
+        }
+        if ("de".equalsIgnoreCase(language)) {
+            return TAG_GERMAN;
         }
         return TAG_SYSTEM;
     }
@@ -63,6 +75,15 @@ final class LocaleHelper {
         }
         if (TAG_PORTUGUESE.equals(tag)) {
             return context.getString(R.string.language_pt);
+        }
+        if (TAG_SPANISH.equals(tag)) {
+            return context.getString(R.string.language_es);
+        }
+        if (TAG_FRENCH.equals(tag)) {
+            return context.getString(R.string.language_fr);
+        }
+        if (TAG_GERMAN.equals(tag)) {
+            return context.getString(R.string.language_de);
         }
         return context.getString(R.string.language_system);
     }
