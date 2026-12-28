@@ -73,7 +73,7 @@
 
     <!-- Actions card -->
     <string name="system_ui_button">Reiniciar SystemUI</string>
-    <string name="soft_reboot_button">Soft reboot</string>
+    <string name="soft_reboot_button">Reinício suave</string>
     <string name="diagnostics_button">Exportar diagnósticos</string>
 
     <!-- Root command card -->
@@ -151,7 +151,7 @@
     <string name="root_required_systemui_message">Reiniciar o SystemUI só funciona com root, e o su não retornou uid=0 neste boot.\n\nExecute o exploit primeiro e confirme o root em "Verificar root".</string>
     <string name="root_required_soft_reboot_message">O soft reboot do KernelSU requer root, e o su não retornou uid=0 neste boot.\n\nExecute o exploit primeiro.</string>
 
-    <string name="confirm_soft_reboot_title">Soft reboot?</string>
+    <string name="confirm_soft_reboot_title">Reinício suave?</string>
     <string name="confirm_soft_reboot_message">Executa o mesmo soft reboot do KernelSU Manager (ksud soft-reboot).\n\nO userspace do Android para e inicia novamente: todos os apps fecham, a tela apaga e a tela de bloqueio aparece.\n\nO kernel não é reiniciado e o root permanece carregado. Um exploit estacionado continua estacionado, e o registro deste boot não é limpo.</string>
 
     <string name="confirm_diagnostics_title">Exportar diagnósticos?</string>
@@ -184,7 +184,7 @@
     <string name="run_meta_duration">%1$ds</string>
     <string name="run_meta_duration_empty">—</string>
     <string name="run_meta_rev"> · rev %1$d</string>
-    <string name="run_meta_root_ok"> · root ok</string>
+    <string name="run_meta_root_ok">· root ativo</string>
     <string name="run_meta_no_root"> · sem root</string>
     <string name="run_meta_manager_swapped"> · gerenciador trocado</string>
     <string name="run_meta_custom"> · personalizado</string>

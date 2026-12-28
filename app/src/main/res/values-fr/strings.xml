@@ -73,7 +73,7 @@
 
     <!-- Actions card -->
     <string name="system_ui_button">Redémarrer SystemUI</string>
-    <string name="soft_reboot_button">Soft reboot</string>
+    <string name="soft_reboot_button">Redémarrage logiciel</string>
     <string name="diagnostics_button">Exporter le diagnostic</string>
 
     <!-- Root command card -->
@@ -98,7 +98,9 @@
     <string name="update_button">Vérifier maintenant</string>
 
     <!-- About card -->
-    <string name="about_text">Time My Galaxy %1$s (%2$d)\nCommit %3$s\n%4$s</string>
+    <string name="about_text">Time My Galaxy %1$s (%2$d)
+Commit %3$s
+%4$s</string>
     <string name="repo_button">Ouvrir le dépôt</string>
 
     <!-- Language card -->
@@ -184,7 +186,7 @@
     <string name="run_meta_duration">%1$ds</string>
     <string name="run_meta_duration_empty">—</string>
     <string name="run_meta_rev"> · rev %1$d</string>
-    <string name="run_meta_root_ok"> · root ok</string>
+    <string name="run_meta_root_ok">· root activé</string>
     <string name="run_meta_no_root"> · pas de root</string>
     <string name="run_meta_manager_swapped"> · gestionnaire échangé</string>
     <string name="run_meta_custom"> · personnalisé</string>
