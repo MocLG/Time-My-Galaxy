@@ -29,6 +29,7 @@ public class BuildsActivity extends AppCompatActivity {
 
     private static final String UI_PREFS = "wroot-ui";
     private static final String PREF_DARK = "dark";
+    private static final String PREF_AMOLED = "amoled";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private LinearLayout buildList;
@@ -37,11 +38,18 @@ public class BuildsActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         SharedPreferences prefs = getSharedPreferences(UI_PREFS, MODE_PRIVATE);
-        boolean dark = prefs.contains(PREF_DARK)
+        boolean amoled = prefs.getBoolean(PREF_AMOLED, false);
+        boolean dark = amoled || (prefs.contains(PREF_DARK)
                 ? prefs.getBoolean(PREF_DARK, false)
                 : (getResources().getConfiguration().uiMode
-                        & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        setTheme(dark ? R.style.Theme_TMG_Dark : R.style.Theme_TMG);
+                        & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
+        if (amoled) {
+            setTheme(R.style.Theme_TMG_Amoled);
+        } else if (dark) {
+            setTheme(R.style.Theme_TMG_Dark);
+        } else {
+            setTheme(R.style.Theme_TMG);
+        }
         super.onCreate(savedInstanceState);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_builds);

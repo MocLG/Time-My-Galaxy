@@ -29,4 +29,29 @@
         <item name="android:windowLightNavigationBar">false</item>
     </style>
 
+    <style name="Theme.TMG.Amoled" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#8FD9B6</item>
+        <item name="colorOnPrimary">#003824</item>
+        <item name="colorPrimaryContainer">#1B5C43</item>
+        <item name="colorOnPrimaryContainer">#B8F0D4</item>
+        <item name="colorSecondaryContainer">#1E2C24</item>
+        <item name="colorOnSecondaryContainer">#D6E8DD</item>
+        <item name="android:colorBackground">@color/tmg_surface_amoled</item>
+        <item name="colorSurface">@color/tmg_surface_amoled</item>
+        <item name="colorSurfaceDim">#000000</item>
+        <item name="colorSurfaceBright">#121212</item>
+        <item name="colorSurfaceContainerLowest">#000000</item>
+        <item name="colorSurfaceContainerLow">#000000</item>
+        <item name="colorSurfaceContainer">#0A0A0A</item>
+        <item name="colorSurfaceContainerHigh">#121212</item>
+        <item name="colorSurfaceContainerHighest">#1A1A1A</item>
+        <item name="colorSurfaceVariant">@color/tmg_surface_variant_amoled</item>
+        <item name="colorOnSurface">#FFFFFF</item>
+        <item name="colorOnSurfaceVariant">#C2C8C3</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
 </resources>

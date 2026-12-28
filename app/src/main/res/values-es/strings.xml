@@ -86,6 +86,8 @@
 
     <!-- Dark mode card -->
     <string name="dark_mode_title">Modo oscuro</string>
+    <string name="amoled_mode_title">Tema AMOLED</string>
+    <string name="amoled_mode_summary">Fondo negro puro para pantallas OLED</string>
 
     <!-- Update card -->
     <string name="auto_update_title">Buscar automáticamente</string>

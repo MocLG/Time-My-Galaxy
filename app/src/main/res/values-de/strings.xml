@@ -86,6 +86,8 @@
 
     <!-- Dark mode card -->
     <string name="dark_mode_title">Dunkler Modus</string>
+    <string name="amoled_mode_title">AMOLED-Design</string>
+    <string name="amoled_mode_summary">Reines Schwarz für OLED-Bildschirme</string>
 
     <!-- Update card -->
     <string name="auto_update_title">Automatisch prüfen</string>

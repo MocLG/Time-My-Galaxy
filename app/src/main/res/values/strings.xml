@@ -86,6 +86,8 @@
 
     <!-- Dark mode card -->
     <string name="dark_mode_title">Dark mode</string>
+    <string name="amoled_mode_title">AMOLED theme</string>
+    <string name="amoled_mode_summary">Pure black background for OLED screens</string>
 
     <!-- Update card -->
     <string name="auto_update_title">Check automatically</string>

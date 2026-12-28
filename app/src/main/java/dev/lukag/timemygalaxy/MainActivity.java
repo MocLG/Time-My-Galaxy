@@ -74,6 +74,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private static final int LOG_LIMIT = 150_000;
     private static final String UI_PREFS = "wroot-ui";
     private static final String PREF_DARK = "dark";
+    private static final String PREF_AMOLED = "amoled";
     private static final String LOAD_LOG = PayloadStore.REMOTE_DIR + "/wr_load.log";
     private static final String EXEC_LOG = PayloadStore.REMOTE_DIR + "/wr_exec.log";
     private static final String RUN_LOG = PayloadStore.REMOTE_DIR + "/run.log";
@@ -120,6 +121,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     private Button checkButton;
     private TextView commandOutput;
     private MaterialSwitch darkSwitch;
+    private MaterialSwitch amoledSwitch;
     private MaterialSwitch providerSwitch;
     private MaterialSwitch modulesSwitch;
     private MaterialSwitch autoSoftRebootSwitch;
@@ -175,8 +177,16 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
     }
 
+    private boolean isAmoledEnabled() {
+        SharedPreferences prefs = getSharedPreferences(UI_PREFS, MODE_PRIVATE);
+        return prefs.getBoolean(PREF_AMOLED, false);
+    }
+
     private boolean isDarkEnabled() {
         SharedPreferences prefs = getSharedPreferences(UI_PREFS, MODE_PRIVATE);
+        if (prefs.getBoolean(PREF_AMOLED, false)) {
+            return true;
+        }
         if (prefs.contains(PREF_DARK)) {
             return prefs.getBoolean(PREF_DARK, false);
         }
@@ -187,8 +197,15 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         darkTheme = isDarkEnabled();
+        boolean amoled = isAmoledEnabled();
         ansiDefaultColor = darkTheme ? 0xFFF2F2F2 : 0xFF111111;
-        setTheme(darkTheme ? R.style.Theme_TMG_Dark : R.style.Theme_TMG);
+        if (amoled) {
+            setTheme(R.style.Theme_TMG_Amoled);
+        } else if (darkTheme) {
+            setTheme(R.style.Theme_TMG_Dark);
+        } else {
+            setTheme(R.style.Theme_TMG);
+        }
         super.onCreate(savedInstanceState);
         AdbBridge.init(this);
         PayloadStore.init(this);
@@ -414,6 +431,7 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         commandButton = view.findViewById(R.id.commandButton);
         checkButton = view.findViewById(R.id.checkButton);
         darkSwitch = view.findViewById(R.id.darkSwitch);
+        amoledSwitch = view.findViewById(R.id.amoledSwitch);
         providerSwitch = view.findViewById(R.id.providerSwitch);
         modulesSwitch = view.findViewById(R.id.modulesSwitch);
         autoSoftRebootSwitch = view.findViewById(R.id.autoSoftRebootSwitch);
@@ -481,10 +499,28 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
 
         darkSwitch.setChecked(darkTheme);
         darkSwitch.setOnCheckedChangeListener((button, checked) -> {
-            getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit()
-                    .putBoolean(PREF_DARK, checked).apply();
+            SharedPreferences.Editor editor = getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit();
+            editor.putBoolean(PREF_DARK, checked);
+            if (!checked) {
+                editor.putBoolean(PREF_AMOLED, false);
+            }
+            editor.apply();
             recreate();
         });
+
+        if (amoledSwitch != null) {
+            amoledSwitch.setChecked(isAmoledEnabled());
+            amoledSwitch.setEnabled(darkTheme);
+            amoledSwitch.setOnCheckedChangeListener((button, checked) -> {
+                SharedPreferences.Editor editor = getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit();
+                editor.putBoolean(PREF_AMOLED, checked);
+                if (checked) {
+                    editor.putBoolean(PREF_DARK, true);
+                }
+                editor.apply();
+                recreate();
+            });
+        }
 
         providerSwitch.setChecked(Provider.selected(this) == Provider.NEXT);
         providerSwitch.setOnCheckedChangeListener((button, checked) -> {
@@ -671,6 +707,9 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         }
         if (darkSwitch != null) {
             darkSwitch.setEnabled(!busy.get());
+        }
+        if (amoledSwitch != null) {
+            amoledSwitch.setEnabled(!busy.get() && darkTheme);
         }
         if (languageCard != null) {
             languageCard.setEnabled(!busy.get());
