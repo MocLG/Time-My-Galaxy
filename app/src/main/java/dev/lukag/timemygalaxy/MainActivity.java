@@ -535,12 +535,18 @@ public class MainActivity extends AppCompatActivity implements PayloadStore.Log 
         String[] locales = {
                 LocaleHelper.TAG_SYSTEM,
                 LocaleHelper.TAG_ENGLISH,
-                LocaleHelper.TAG_PORTUGUESE
+                LocaleHelper.TAG_PORTUGUESE,
+                LocaleHelper.TAG_SPANISH,
+                LocaleHelper.TAG_FRENCH,
+                LocaleHelper.TAG_GERMAN
         };
         String[] labels = {
                 getString(R.string.language_system),
                 getString(R.string.language_en),
-                getString(R.string.language_pt)
+                getString(R.string.language_pt),
+                getString(R.string.language_es),
+                getString(R.string.language_fr),
+                getString(R.string.language_de)
         };
         String current = LocaleHelper.getSelectedTag();
         int checked = 0;
