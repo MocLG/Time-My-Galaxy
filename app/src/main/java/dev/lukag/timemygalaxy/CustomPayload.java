@@ -51,7 +51,8 @@ final class CustomPayload {
     private static final long MAX_TOTAL_BYTES = 128L * 1024 * 1024;
 
     private static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
-            "wr_timerfd", "wr_exec", "ksud", "ksud-next", "profile.json", FLAVOR));
+            "wr_timerfd", "wr_exec", "ksud", "ksud-next", "ksud-nova",
+            "profile.json", FLAVOR));
 
     private CustomPayload() {
     }
@@ -278,10 +279,11 @@ final class CustomPayload {
     private static Provider provider(File dir, JSONObject flavor) throws IOException {
         boolean legacy = new File(dir, Provider.LEGACY.payloadFile).isFile();
         boolean next = new File(dir, Provider.NEXT.payloadFile).isFile();
+        boolean nova = new File(dir, Provider.NOVA.payloadFile).isFile();
         String named = flavor == null ? "" : flavor.optString("flavor", "");
 
         if (!named.isEmpty()) {
-            if (!Provider.LEGACY_ID.equals(named) && !Provider.NEXT_ID.equals(named)) {
+            if (!Provider.of(named).id.equals(named)) {
                 throw new IOException("unknown flavor " + named);
             }
             Provider provider = Provider.of(named);
@@ -293,13 +295,19 @@ final class CustomPayload {
         if (legacy && next) {
             throw new IOException("archive has both ksud and ksud-next; add flavor to " + FLAVOR);
         }
+        if (nova && (legacy || next)) {
+            throw new IOException("archive has both ksud-nova and another ksud; add flavor to " + FLAVOR);
+        }
         if (next) {
             return Provider.NEXT;
+        }
+        if (nova) {
+            return Provider.NOVA;
         }
         if (legacy) {
             return Provider.LEGACY;
         }
-        throw new IOException("archive has no ksud or ksud-next");
+        throw new IOException("archive has no ksud, ksud-next or ksud-nova");
     }
 
     private static byte[] read(File file) throws Exception {

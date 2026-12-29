@@ -51,12 +51,13 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="KernelSU-Next" />
+                        android:text="Provider" />
 
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/providerSwitch"
+                    <android.widget.Spinner
+                        android:id="@+id/providerSpinner"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" />
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp" />
                 </LinearLayout>
 
                 <TextView
@@ -65,7 +66,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Off: KernelSU v3.2.5 · On: KernelSU-Next v3.4.2" />
+                    android:text="Select the root manager to use" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/repairButton"
