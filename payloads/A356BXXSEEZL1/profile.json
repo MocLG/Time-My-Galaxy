@@ -2947,6 +2947,7 @@
     "vmlinux_elf": "port-out/A356BXXSEEZL1/work/vmlinux.elf"
   },
   "values": {
+    "WR_PIPE_ALLOC_100": "1",
     "ANON_PIPE_BUF_OPS_STATIC": "0xffffffc0098fa120",
     "CFG_OFF_BIN_BUFFER": "0x58",
     "CFG_OFF_BIN_SIZE": "0x60",

@@ -2459,6 +2459,7 @@
     "vmlinux_elf": "port-out/S938USQSEDZL3/work/vmlinux.elf"
   },
   "values": {
+    "WR_PANIC_DUMP": "1",
     "ANON_PIPE_BUF_OPS_STATIC": "0xffffffc081278148",
     "CFG_OFF_BIN_BUFFER": "0x58",
     "CFG_OFF_BIN_SIZE": "0x60",
