@@ -15,9 +15,11 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -51,7 +53,7 @@ final class CustomPayload {
     private static final long MAX_TOTAL_BYTES = 128L * 1024 * 1024;
 
     private static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
-            "wr_timerfd", "wr_exec", "ksud", "ksud-next", "profile.json", FLAVOR));
+            "wr_timerfd", "wr_exec", "ksud", "ksud-next", "ksud-bakasu", "profile.json", FLAVOR));
 
     private CustomPayload() {
     }
@@ -272,34 +274,43 @@ final class CustomPayload {
     }
 
     /**
-     * The flavor is named by tmg.json when it is there; otherwise the daemon
-     * that is present decides it. Both daemons without a name is ambiguous.
+     * The flavor is named by tmg.json when it is there; otherwise the helper that is
+     * present decides it. More than one helper without a name is ambiguous.
      */
     private static Provider provider(File dir, JSONObject flavor) throws IOException {
-        boolean legacy = new File(dir, Provider.LEGACY.payloadFile).isFile();
-        boolean next = new File(dir, Provider.NEXT.payloadFile).isFile();
+        Provider[] all = {Provider.LEGACY, Provider.NEXT, Provider.BAKASU};
         String named = flavor == null ? "" : flavor.optString("flavor", "");
-
         if (!named.isEmpty()) {
-            if (!Provider.LEGACY_ID.equals(named) && !Provider.NEXT_ID.equals(named)) {
-                throw new IOException("unknown flavor " + named);
+            for (Provider candidate : all) {
+                if (!candidate.id.equals(named)) {
+                    continue;
+                }
+                if (!new File(dir, candidate.payloadFile).isFile()) {
+                    throw new IOException(named + " needs " + candidate.payloadFile);
+                }
+                return candidate;
             }
-            Provider provider = Provider.of(named);
-            if (!new File(dir, provider.payloadFile).isFile()) {
-                throw new IOException(named + " needs " + provider.payloadFile);
+            throw new IOException("unknown flavor " + named);
+        }
+        Provider found = null;
+        List<String> matches = new ArrayList<>();
+        for (Provider candidate : all) {
+            if (!new File(dir, candidate.payloadFile).isFile()) {
+                continue;
             }
-            return provider;
+            if (found == null) {
+                found = candidate;
+            }
+            matches.add(candidate.payloadFile);
         }
-        if (legacy && next) {
-            throw new IOException("archive has both ksud and ksud-next; add flavor to " + FLAVOR);
+        if (matches.size() > 1) {
+            throw new IOException("archive has several helpers (" + String.join(", ", matches)
+                    + "); add flavor to " + FLAVOR);
         }
-        if (next) {
-            return Provider.NEXT;
+        if (found == null) {
+            throw new IOException("archive has no ksud, ksud-next or ksud-bakasu");
         }
-        if (legacy) {
-            return Provider.LEGACY;
-        }
-        throw new IOException("archive has no ksud or ksud-next");
+        return found;
     }
 
     private static byte[] read(File file) throws Exception {

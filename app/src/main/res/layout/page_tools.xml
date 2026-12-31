@@ -39,25 +39,54 @@
                     android:layout_marginTop="4dp"
                     android:text="Checking…" />
 
-                <LinearLayout
+                <TextView
+                    style="@style/TmgBody"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:text="Provider" />
 
-                    <TextView
-                        style="@style/TmgBody"
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/providerGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/providerLegacy"
+                        style="@style/TmgButtonOutlined"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:textSize="12sp"
+                        android:text="KernelSU" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/providerNext"
+                        style="@style/TmgButtonOutlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:textSize="12sp"
                         android:text="KernelSU-Next" />
 
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/providerSwitch"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" />
-                </LinearLayout>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/providerBakasu"
+                        style="@style/TmgButtonOutlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:textSize="12sp"
+                        android:text="BakaSU" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
 
                 <TextView
                     android:id="@+id/providerNote"
@@ -65,7 +94,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Off: KernelSU v3.2.5 · On: KernelSU-Next v3.4.2" />
+                    android:text="KernelSU v3.2.5 · KernelSU-Next v3.4.2 · BakaSU v1.0.0" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/repairButton"

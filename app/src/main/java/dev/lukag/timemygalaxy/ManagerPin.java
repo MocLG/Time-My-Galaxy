@@ -9,8 +9,8 @@ import java.util.regex.Pattern;
  * Pins the selected provider's manager before a run. Best effort: failures are
  * logged and the caller continues. /data/adb and modules are untouched.
  *
- * The other provider's manager is removed when it is installed, so the phone
- * only ever carries the manager that matches the selected provider.
+ * The other providers' managers are removed when they are installed, so the
+ * phone only ever carries the manager that matches the selected provider.
  */
 final class ManagerPin {
 
@@ -20,6 +20,10 @@ final class ManagerPin {
 
     interface Shell {
         String run(String command, long timeoutMs);
+    }
+
+    interface DowngradePrompt {
+        boolean reinstallOlder(Provider provider, Installed installed);
     }
 
     static final class Result {
@@ -34,7 +38,10 @@ final class ManagerPin {
         }
     }
 
-    /** The Next apk is 16,682,167 bytes, so the cap cannot be 16 MiB any more. */
+    /**
+     * The Next apk is 16,682,167 bytes and the BakaSU apk is 22,513,068 bytes,
+     * so the cap cannot be 16 MiB any more.
+     */
     private static final long MAX_APK_BYTES = 32L * 1024 * 1024;
     private static final int CONNECT_TIMEOUT_MS = 15_000;
     private static final int READ_TIMEOUT_MS = 60_000;
@@ -59,12 +66,23 @@ final class ManagerPin {
         if (now.code < 0) {
             return provider.label + ": installed, version unreadable";
         }
-        return provider.label + ": " + now.name + " (" + now.code + ")"
-                + (now.code == provider.versionCode
-                        ? " · pinned" : " · needs " + provider.versionName);
+        String suffix;
+        if (now.code == provider.versionCode) {
+            suffix = " · pinned";
+        } else if (now.code > provider.versionCode) {
+            suffix = " · newer than pinned (" + provider.versionName + ")";
+        } else {
+            suffix = " · needs " + provider.versionName;
+        }
+        return provider.label + ": " + now.name + " (" + now.code + ")" + suffix;
     }
 
     static Result ensure(File filesDir, Provider provider, Shell shell, Log log) {
+        return ensure(filesDir, provider, shell, log, null);
+    }
+
+    static Result ensure(File filesDir, Provider provider, Shell shell, Log log,
+            DowngradePrompt prompt) {
         boolean swapped = false;
         String pkg = provider.packageName;
         String staged = "/data/local/tmp/" + provider.apkName;
@@ -75,13 +93,23 @@ final class ManagerPin {
                 log.line("[!] manager: cannot read package state; leaving it alone");
                 return new Result(false, false, "unknown");
             }
-            if (now.present && now.code == provider.versionCode) {
+            if (now.present && now.code > provider.versionCode) {
+                log.line("[!] manager: " + provider.label + " " + now.name + " (" + now.code
+                        + ") is newer than pinned " + provider.versionName + " ("
+                        + provider.versionCode + ")");
+                if (prompt == null || !prompt.reinstallOlder(provider, now)) {
+                    log.line("[i] manager: keeping the installed newer manager");
+                    removeOther(provider, shell, log);
+                    return new Result(false, false, "newer kept");
+                }
+                log.line("[i] manager: reinstalling pinned " + provider.versionName + " ("
+                        + provider.versionCode + ")");
+            } else if (now.present && now.code == provider.versionCode) {
                 log.line("[+] manager: " + pkg + " " + now.name
                         + " (" + now.code + ")");
                 removeOther(provider, shell, log);
                 return new Result(true, false, "present");
-            }
-            if (!now.present) {
+            } else if (!now.present) {
                 log.line("[*] manager: not installed");
             } else if (now.code < 0) {
                 log.line("[!] manager: installed version is unreadable; leaving it alone");
@@ -154,11 +182,11 @@ final class ManagerPin {
     }
 
     /**
-     * Only one manager can be usable at a time: the two packages install the
-     * same su path and module tree. Best effort, never fails the pin.
+     * Only one manager can be usable at a time: the providers share the same su
+     * path and module tree. Best effort, never fails the pin.
      */
     private static void removeOther(Provider provider, Shell shell, Log log) {
-        Provider[] all = {Provider.LEGACY, Provider.NEXT, Provider.SAMSUNG};
+        Provider[] all = {Provider.LEGACY, Provider.NEXT, Provider.BAKASU, Provider.SAMSUNG};
         for (Provider other : all) {
             // The Samsung fork shares its package with stock KernelSU, so it is
             // already gone when this ran: the install above replaced it.
@@ -400,7 +428,7 @@ final class ManagerPin {
         }
     }
 
-    private static final class Installed {
+    static final class Installed {
         final boolean present;
         final long code;
         final String name;

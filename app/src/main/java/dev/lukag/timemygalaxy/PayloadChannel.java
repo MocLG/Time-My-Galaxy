@@ -315,10 +315,13 @@ final class PayloadChannel {
                 }
             }
         }
-        if (providers.contains(Provider.NEXT_ID)
-                && !hashes.containsKey(Provider.NEXT.payloadFile)) {
-            throw new IOException("payload advertises " + Provider.NEXT_ID
-                    + " but is missing " + Provider.NEXT.payloadFile);
+        Provider[] optional = {Provider.NEXT, Provider.BAKASU, Provider.SAMSUNG};
+        for (Provider provider : optional) {
+            if (providers.contains(provider.id)
+                    && !hashes.containsKey(provider.payloadFile)) {
+                throw new IOException("payload advertises " + provider.id
+                        + " but is missing " + provider.payloadFile);
+            }
         }
         return new Manifest(json, raw, signature, build, zipName, zipSha, hashes,
                 providers);

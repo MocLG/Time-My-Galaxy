@@ -21,7 +21,7 @@ import java.util.Locale;
  * The source directory is the verified bundle in the app's files directory,
  * populated by PayloadChannel. Nothing is bundled in the APK.
  *
- * Both providers stage their daemon to the same remote name, because the
+ * All providers stage their daemon to the same remote name, because the
  * helper script always bind-mounts /data/local/tmp/wr/ksud. Which flavour is
  * in that file is told to the helper by /data/local/tmp/wr/provider.
  */

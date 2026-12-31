@@ -6,6 +6,7 @@ Inputs (all tracked in the repository):
     payloads/<BUILD>/profile.json   porter output for that firmware
     payloads/ksud-<KERNEL>          KernelSU helper for that kernel release
     payloads/ksud-next-<KERNEL>     optional KernelSU-Next helper for it
+    payloads/ksud-bakasu-<KERNEL>   optional BakaSU helper for it
 
 Built binaries (from exploit/build.sh):
 
@@ -16,7 +17,7 @@ Outputs, one set per build:
 
     <out>/<BUILD>.json              signed sha256 table and metadata
     <out>/<BUILD>.json.sig          RSA signature over the exact JSON bytes
-    <out>/payload-<BUILD>.zip       wr_timerfd, wr_exec, ksud, profile.json
+    <out>/payload-<BUILD>.zip       wr_timerfd, wr_exec, ksud, profile.json plus helpers
     <out>/index.json                signed list of supported builds
     <out>/index.json.sig            RSA signature over the exact index bytes
 """
@@ -34,7 +35,7 @@ import time
 import zipfile
 
 CORE = ("wr_timerfd", "wr_exec", "ksud", "profile.json")
-EXECUTABLE = {"wr_timerfd", "wr_exec", "ksud", "ksud-next"}
+EXECUTABLE = {"wr_timerfd", "wr_exec", "ksud", "ksud-next", "ksud-bakasu"}
 SCHEMA = 1
 
 
@@ -128,7 +129,7 @@ def main():
             if not os.path.isfile(path):
                 sys.exit(f"{build}: missing {name} at {path}")
 
-        # A Next helper makes the bundle serve both providers.
+        # Next and BakaSU helpers each add another provider to the same release.
         names = list(CORE)
         providers = ["kernelsu"]
         next_ksud = os.path.join(root, "payloads", f"ksud-next-{release}")
@@ -136,6 +137,13 @@ def main():
             entries["ksud-next"] = next_ksud
             names.append("ksud-next")
             providers.append("kernelsu-next")
+
+        # A BakaSU helper adds the third provider to the same release.
+        bakasu_ksud = os.path.join(root, "payloads", f"ksud-bakasu-{release}")
+        if os.path.isfile(bakasu_ksud):
+            entries["ksud-bakasu"] = bakasu_ksud
+            names.append("ksud-bakasu")
+            providers.append("bakasu")
 
         zip_name = f"payload-{build}.zip"
         zip_path = os.path.join(out, zip_name)

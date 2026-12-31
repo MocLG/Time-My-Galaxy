@@ -5,10 +5,11 @@ Payloads are keyed by the Samsung PDA string from
 `ro.build.version.incremental`.
 
 The exploit runs as the Android shell user (uid 2000) and loads the selected
-provider, KernelSU 3.2.5 (`me.weishu.kernelsu`) or KernelSU-Next 3.4.2
-(`com.rifsxd.ksunext`). It never runs inside the app sandbox. The shell comes
-from the app's own adb port when that is set up, and from Shizuku otherwise, so
-only the first run on a device needs Shizuku.
+provider, KernelSU 3.2.5 (`me.weishu.kernelsu`), KernelSU-Next 3.4.2
+(`com.rifsxd.ksunext`), or BakaSU 1.0.0 (`com.resukisu.resukisu`). It never runs
+inside the app sandbox. The shell comes from the app's own adb port when that is
+set up, and from Shizuku otherwise, so only the first run on a device needs
+Shizuku.
 
 Payloads are not bundled in the APK and are not needed to build it. On first
 use the app downloads the signed bundle for the running build and keeps it for
@@ -21,6 +22,7 @@ has three pages: Exploit, Tools, and History.
 - `payloads/<BUILD>/profile.json` per-build profile
 - `payloads/ksud-<release>` KernelSU helper per kernel release
 - `payloads/ksud-next-<release>` KernelSU-Next helper per kernel release
+- `payloads/ksud-bakasu-<release>` BakaSU helper per kernel release
 - `exploit/` payload sources and build script
 - `tools/` firmware porting and packing scripts
 
@@ -90,7 +92,9 @@ kernel release needs a `payloads/ksud-<release>` helper. Kernels with the Rust
 ashmem driver have their unused `IMG_ASHMEM_*` offsets stubbed to 0 and work
 with the wroot pipe path only. A
 `payloads/ksud-next-<release>` helper adds the KernelSU-Next provider to the
-same release. The packer keys both helpers by kernel release, so one file
+same release, and a `payloads/ksud-bakasu-<release>` helper adds the BakaSU
+provider; BakaSU is packed for the same releases as KernelSU-Next. The packer
+keys each helper by kernel release, so one file
 covers every build with the same kernel. The app downloads only
 the manifest and bundle for the running build, verifies the signature and file
 hashes, and stores them in app-private storage. If the server is unreachable,
@@ -129,7 +133,9 @@ log to one uncapped file and opens the share sheet, without needing root.
 
 **Repair manager** pins the hash-checked manager for the selected provider
 without touching `/data/adb`; switching provider swaps managers on the next
-run.
+run. If a newer manager than the pinned one is installed, the app asks before
+reinstalling the pinned older version; choosing to keep it leaves the newer
+manager in place and the run continues.
 
 **Authorize download mode** sets the DMC byte the bootloader reads before it
 accepts Odin, for firmware whose Download Mode shows the D2 screen while a lock
@@ -138,14 +144,15 @@ again before each attempt. It needs root, changes only that byte, and is an
 undocumented Samsung interface: it may not work everywhere and does not unlock
 the bootloader.
 
-**KernelSU-Next** on Tools selects the provider: it decides which `ksud` is
-staged, the late-load arguments, and which manager is pinned. It is offered only
-when the bundle carries `ksud-next`.
+The three-button provider selector (KernelSU / KernelSU-Next / BakaSU) on Tools
+decides which `ksud` is staged, the late-load arguments, and which manager is
+pinned. The KernelSU-Next and BakaSU buttons are enabled only when the loaded
+bundle carries `ksud-next` / `ksud-bakasu`; a custom zip forces its flavor.
 
 **Load custom zip** runs a bundle you supply, once. It holds `wr_timerfd`,
-`wr_exec`, one of `ksud` / `ksud-next`, optionally `profile.json` and `tmg.json`
-(`{"build": "...", "flavor": "kernelsu" | "kernelsu-next"}`), is checked for
-structure and hashes, and is deleted after the run.
+`wr_exec`, one of `ksud` / `ksud-next` / `ksud-bakasu`, optionally `profile.json`
+and `tmg.json` (`{"build": "...", "flavor": "kernelsu" | "kernelsu-next" | "bakasu"}`),
+is checked for structure and hashes, and is deleted after the run.
 
 **Supported builds** lists the signed index, marks verified, untested and
 current builds, and falls back to the running build offline; tap a row to copy

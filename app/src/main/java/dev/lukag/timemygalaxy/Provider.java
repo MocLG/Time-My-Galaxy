@@ -12,6 +12,7 @@ final class Provider {
     static final String PREF = "provider";
     static final String LEGACY_ID = "kernelsu";
     static final String NEXT_ID = "kernelsu-next";
+    static final String BAKASU_ID = "bakasu";
     static final String SAMSUNG_ID = "kernelsu-samsung";
 
     final String id;
@@ -63,6 +64,15 @@ final class Provider {
             "774a5511f7034a4930e881114e202319cbdc34c5aaaa5c7c6b6d2902364e4c58",
             16_682_167L);
 
+    static final Provider BAKASU = new Provider(
+            BAKASU_ID, "BakaSU", "com.resukisu.resukisu", 35341L, "v1.0.0", "1.0.0",
+            "ksud-bakasu", "--allow-shell",
+            "BakaSU_v1.0.0_35341-universal-release.apk",
+            "https://github.com/Baka-SU/BakaSU/releases/download/v1.0.0/"
+                    + "BakaSU_v1.0.0_35341-universal-release.apk",
+            "2822ee1a5d7dcd99edcd48be2adfb242ce7fc0782381e43567ad2e741c4b8f2a",
+            22_513_068L);
+
     /**
      * diabl0w's Samsung fork. Same package id as stock KernelSU, so the two
      * replace each other; it is the manager DirtyFrag requires on Samsung
@@ -80,6 +90,9 @@ final class Provider {
     static Provider of(String id) {
         if (NEXT_ID.equals(id)) {
             return NEXT;
+        }
+        if (BAKASU_ID.equals(id)) {
+            return BAKASU;
         }
         if (SAMSUNG_ID.equals(id)) {
             return SAMSUNG;
@@ -100,6 +113,10 @@ final class Provider {
 
     boolean isNext() {
         return NEXT_ID.equals(id);
+    }
+
+    boolean isBakasu() {
+        return BAKASU_ID.equals(id);
     }
 
     boolean isSamsung() {
