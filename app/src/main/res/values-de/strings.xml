@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Time My Galaxy</string>
+
+    <!-- Bottom navigation -->
+    <string name="tab_exploit">Exploit</string>
+    <string name="tab_tools">Werkzeuge</string>
+    <string name="tab_history">Verlauf</string>
+
+    <!-- Exploit page -->
+    <string name="shizuku_chip_adb">● adb shell ·%1$d</string>
+    <string name="shizuku_chip_shizuku_ready">● Shizuku bereit</string>
+    <string name="shizuku_chip_shizuku_permission">● Shizuku-Berechtigung</string>
+    <string name="shizuku_chip_shizuku_off">● Shizuku aus</string>
+    <string name="build_chip_ready">● %1$s</string>
+    <string name="build_chip_custom">● %1$s · benutzerdefiniert</string>
+    <string name="build_chip_untested">● %1$s · nicht getestet</string>
+    <string name="build_chip_none">● Kein Payload</string>
+    <string name="custom_status">Benutzerdefiniert: %1$s · %2$s</string>
+    <string name="run_button">Exploit ausführen</string>
+    <string name="copy_button">Log kopieren</string>
+    <string name="custom_button">Benutzerdefiniertes ZIP laden</string>
+    <string name="custom_clear_short">Löschen</string>
+    <string name="root_checks_title">Root-Prüfungen</string>
+
+    <!-- Tools page sections -->
+    <string name="section_manager">Manager</string>
+    <string name="section_device">Gerät</string>
+    <string name="section_download_mode">Download-Modus</string>
+    <string name="section_root_behaviour">Root-Verhalten</string>
+    <string name="section_actions">Aktionen</string>
+    <string name="section_root_command">Root-Befehl</string>
+    <string name="section_update">Aktualisierung</string>
+    <string name="section_about">Über</string>
+
+    <!-- Manager card -->
+    <string name="manager_status_checking">Wird geprüft…</string>
+    <string name="kernelsu_next">KernelSU-Next</string>
+    <string name="provider_note">Aus: KernelSU v3.2.5 · An: KernelSU-Next v3.4.2</string>
+    <string name="repair_button">Manager reparieren</string>
+    <string name="provider_missing_title">KernelSU-Next nicht in diesem Payload</string>
+    <string name="provider_missing_message">Der geladene Payload enthält nicht ksud-next. Aktualisieren Sie den Payload (tippen Sie auf den Build-Chip) oder die App zuerst.</string>
+
+    <!-- Device card & Supported builds -->
+    <string name="device_info_reading">Lese Build…</string>
+    <string name="builds_button">Unterstützte Builds</string>
+    <string name="builds_loading">Signierten Index laden…</string>
+    <string name="builds_index_status">Signierter Index Rev %1$d · %2$d Build(s)%3$s</string>
+    <string name="builds_saved_copy"> · gespeicherte Kopie</string>
+    <string name="builds_index_unavailable">Index nicht verfügbar (%1$s), nur dieser Build wird angezeigt</string>
+    <string name="build_verified">verifiziert</string>
+    <string name="build_untested">nicht getestet</string>
+    <string name="build_flag_current">aktueller Build</string>
+    <string name="build_flag_cached">Payload im Cache</string>
+    <string name="build_flag_copy">tippen, um Build-ID zu kopieren</string>
+    <string name="build_copied">%1$s kopiert</string>
+
+    <!-- Download mode card -->
+    <string name="download_status_not_checked">Nicht geprüft</string>
+    <string name="download_status_checking">Wird geprüft…</string>
+    <string name="download_mode_explanation">D2 blockiert Odin, wenn eine Bildschirmsperre gesetzt ist. Nach der Autorisierung ausschalten und direkt in den Download-Modus wechseln. Der Android-Start stellt die ursprünglichen Bytes wieder her, also vor jedem Versuch erneut autorisieren.</string>
+    <string name="download_button">Download-Modus autorisieren</string>
+
+    <!-- Root behaviour card -->
+    <string name="disable_modules_title">Module beim nächsten Laden deaktivieren</string>
+    <string name="disable_modules_summary">Markiert alle installierten Module als deaktiviert, bevor KernelSU startet, sodass ein Modul, das den Lauf abstürzen lässt, keinen Bootloop verursacht.</string>
+    <string name="soft_reboot_title">Soft Reboot nach Root</string>
+    <string name="soft_reboot_summary">Führt ksud Soft Reboot aus, sobald der Helper meldet, dass er fertig ist, damit Module in derselben Energiesitzung starten.</string>
+    <string name="auto_root_title">Auto Root nach Neustart</string>
+    <string name="auto_root_summary">Führt den Exploit nach einem echten Neustart erneut aus, mit der adb-Shell, falls eingerichtet. Schaltet sich nach einem fehlerhaften Lauf oder Neustart währenddessen aus, um Bootloops zu vermeiden.</string>
+    <string name="force_dirtyfrag_title">DirtyFrag-Fallback erzwingen</string>
+    <string name="force_dirtyfrag_summary">Führt den DirtyFrag-Pfad statt des Firmware-Payloads aus, für einen Build, für den die App keine Offsets hat. Nicht verfügbar auf 6.1-Kerneln, wo DirtyFrag nicht funktioniert.</string>
+
+    <!-- Actions card -->
+    <string name="system_ui_button">SystemUI neu starten</string>
+    <string name="soft_reboot_button">Soft Reboot</string>
+    <string name="diagnostics_button">Diagnose exportieren</string>
+
+    <!-- Root command card -->
+    <string name="root_command_hint">sh</string>
+    <string name="root_command_summary">Wird über su ausgeführt, nachdem der Helper gemeldet hat, dass er fertig ist</string>
+    <string name="command_button">Als Root ausführen</string>
+    <string name="check_button">Prüfungen ausführen</string>
+    <string name="command_running">$ su -c %1$s\nWird ausgeführt…</string>
+    <string name="command_no_output">(keine Ausgabe)</string>
+
+    <!-- Dark mode card -->
+    <string name="dark_mode_title">Dunkler Modus</string>
+    <string name="amoled_mode_title">AMOLED-Design</string>
+    <string name="amoled_mode_summary">Reines Schwarz für OLED-Bildschirme</string>
+
+    <!-- Update card -->
+    <string name="auto_update_title">Automatisch prüfen</string>
+    <string name="auto_update_summary">Maximal alle 12 Stunden, während online</string>
+    <string name="update_status_not_checked">Noch nicht geprüft</string>
+    <string name="update_status_checked">%1$s · geprüft %2$s</string>
+    <string name="update_status_available"> · Update verfügbar</string>
+    <string name="update_status_up_to_date"> · aktuell</string>
+    <string name="version_line_update">Update %1$s</string>
+    <string name="update_button">Jetzt prüfen</string>
+
+    <!-- About card -->
+    <string name="about_text">Time My Galaxy %1$s (%2$d)
+Commit %3$s
+%4$s</string>
+    <string name="repo_button">Repository öffnen</string>
+
+    <!-- Language card -->
+    <string name="pref_language">Sprache</string>
+    <string name="pref_language_summary">Anzeigesprache der App</string>
+    <string name="language_button">Sprache ändern</string>
+    <string name="language_system">System</string>
+    <string name="language_en">English</string>
+    <string name="language_pt">Português (Brasil)</string>
+    <string name="language_es">Español</string>
+    <string name="language_fr">Français</string>
+    <string name="language_de">Deutsch</string>
+
+    <!-- Dialogs -->
+    <string name="confirm_dm_title">Download-Modus autorisieren?</string>
+    <string name="confirm_dm_message">Legt das DMC-Autorisierungsbyte in Samsungs Tresor fest, damit der Bootloader nicht mit dem D2-Fehler auf den Download-Modus antwortet.\n\nNach Erfolg ausschalten und direkt in den Download-Modus gehen. Android stellt die ursprünglichen Bytes beim Start wieder her, daher die Autorisierung vor jedem Versuch wiederholen.\n\nNur dieses eine Byte ändert sich, daher ist der schlimmste Fall, dass der Download-Modus weiterhin verweigert. Sonst wird nichts im Datensatz berührt.\n\nDies ist eine undokumentierte Samsung-Schnittstelle. Sie funktioniert möglicherweise nicht auf jeder Firmware und entsperrt den Bootloader nicht.</string>
+    <string name="confirm_dm_positive">Autorisieren</string>
+
+    <string name="custom_rejected_title">Benutzerdefinierter Payload abgelehnt</string>
+    <string name="custom_loaded_title">Benutzerdefinierter Payload geladen</string>
+    <string name="custom_loaded_message">%1$s\n%2$s\n\nWird für einen Durchlauf verwendet und dann gelöscht. Nichts davon ist verifiziert: Ein Kernel, der nicht zu dieser Firmware passt, kann einen Kernel-Panic verursachen.</string>
+    <string name="confirm_clear_custom_title">Benutzerdefinierten Payload verwerfen?</string>
+    <string name="confirm_clear_custom_message">Löscht das extrahierte Paket aus dem App-Speicher und kehrt zum heruntergeladenen Payload für diese Firmware zurück.</string>
+    <string name="discard_action">Verwerfen</string>
+
+    <string name="shizuku_not_running_title">Shizuku wird nicht ausgeführt</string>
+    <string name="shizuku_not_running_message">Starten Sie Shizuku zuerst als Shell-Benutzer.\n\nOhne PC: Über Shizukus kabelloses Debugging auf dem Gerät koppeln und den Dienst starten. Mit PC: ausführen\nadb shell sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh\n\nDer Exploit wird immer als uid 2000 ausgeführt, niemals im App-Sandbox.</string>
+
+    <string name="untested_payload_title">Nicht getesteter Payload</string>
+    <string name="untested_payload_message">Der Payload %1$s ist auf dieser Firmware nicht verifiziert.\n\nDie Staging-Kopie kopiert die Datei nach %2$s und entspricht möglicherweise nicht dem laufenden Kernel. Fahren Sie nur fort, wenn Sie ihn für diesen exakten Build kompiliert haben.</string>
+    <string name="stage_anyway">Trotzdem staging</string>
+
+    <string name="confirm_dirtyfrag_title">DirtyFrag ausführen?</string>
+    <string name="confirm_dirtyfrag_message">Der DirtyFrag-Fallback ist in den Einstellungen erzwungen, daher wird der Firmware-Payload auf diesem Kernel (%1$s) übersprungen.\n\nEr lädt sein eigenes Kernel-Modul, bereitet ksud von %2$s vor und benötigt diesen Manager festgenagelt.\n\nNur auf einem eigenen Gerät ausführen.</string>
+    <string name="run_action">Ausführen</string>
+    <string name="run_anyway_action">Trotzdem ausführen</string>
+
+    <string name="confirm_run_custom_title">Benutzerdefinierten Payload ausführen?</string>
+    <string name="confirm_run_title">Exploit ausführen?</string>
+    <string name="confirm_run_untested_title">UNGETESTETEN Exploit ausführen?</string>
+    <string name="confirm_run_message_body">Ziel %1$s (%2$s).\n\nAnbieter %3$s (%4$s).\n\nBereitet den Payload vor und führt wr_timerfd als uid 2000 aus (Shizuku Shell).\n\n- Ein Durchlauf pro Boot. Wenn dieser Boot bereits ausgeführt wurde, zuerst neu starten.\n- Dauert etwa 10-60 s. Bildschirm eingeschaltet lassen und das Gerät in Ruhe lassen.\n- Bei Erfolg parkt der Prozess für immer und darf nicht beendet werden.\n- Ein fehlgeschlagener Durchlauf erfordert ebenfalls einen Neustart, und beide können einen Kernel-Panic verursachen.\n\nNur auf einem eigenen Gerät ausführen.</string>
+    <string name="confirm_run_untested_warning">\n\nWARNUNG: Payload %1$s ist auf dieser Firmware NICHT verifiziert. Ein nicht getesteter Build kann einen Kernel-Panic verursachen.</string>
+    <string name="confirm_run_custom_warning">\n\nDieses Bundle wurde von Ihnen bereitgestellt, nicht vom signierten Kanal. Es läuft einmal und wird dann gelöscht.</string>
+
+    <string name="confirm_restart_systemui_title">SystemUI neu starten?</string>
+    <string name="confirm_restart_systemui_message">Dies erfordert Root und startet com.android.systemui neu, damit die Oberfläche neu geladen wird.\n\nBerührt keinen geparkten Exploit nicht. Der Bildschirm kann kurz schwarz werden und der Sperrbildschirm kann erscheinen.</string>
+    <string name="restart_action">Neu starten</string>
+
+    <string name="root_required_title">Root erforderlich</string>
+    <string name="root_required_systemui_message">Der Neustart von SystemUI funktioniert nur mit Root, und su hat nicht uid=0 bei diesem Boot zurückgegeben.\n\nFühren Sie den Exploit zuerst aus und bestätigen Sie Root mit "Prüfungen ausführen".</string>
+    <string name="root_required_soft_reboot_message">Der KernelSU Soft Reboot erfordert Root, und su hat nicht uid=0 bei diesem Boot zurückgegeben.\n\nFühren Sie den Exploit zuerst aus.</string>
+
+    <string name="confirm_soft_reboot_title">Soft Reboot?</string>
+    <string name="confirm_soft_reboot_message">Führt denselben Soft Reboot wie KernelSU Manager (ksud soft-reboot) aus.\n\nDer Android-Nutzerbereich wird angehalten und neu gestartet: alle Apps schließen, der Bildschirm wird schwarz und der Sperrbildschirm erscheint.\n\nDer Kernel wird nicht neu gestartet und Root bleibt geladen. Ein geparkter Exploit bleibt geparkt, und der Bucheintrag dieses Boots wird nicht gelöscht.</string>
+
+    <string name="confirm_diagnostics_title">Diagnose exportieren?</string>
+    <string name="confirm_diagnostics_message">Schreibt jedes Log von %1$s und das Protokoll dieser App-Sitzung in eine Textdatei und öffnet dann das Teilen-Blatt.\n\nNichts wird gekürzt oder begrenzt. Funktioniert ohne Root; Root fügt die Dateien hinzu, die nur su lesen kann.</string>
+
+    <string name="confirm_clear_history_title">Verlauf löschen?</string>
+    <string name="confirm_clear_history_message">Entfernt die gespeicherten Laufkarten. Das Boot-Logbuch und die Logs in %1$s werden nicht verändert.</string>
+    <string name="clear_action">Löschen</string>
+
+    <string name="payload_unavailable_title">Payload nicht verfügbar</string>
+    <string name="payload_unavailable_base">Für diesen Firmware-Build ist kein Payload verfügbar.\n\nVerbinden Sie sich mit dem Internet und versuchen Sie es erneut. Wenn dieser Build noch nicht unterstützt wird, gibt es nichts zum Herunterladen.\n\nDas Paket wird einmal heruntergeladen und dann für die Offline-Nutzung gespeichert.</string>
+    <string name="payload_unavailable_last_error">\n\nLetzter Fehler: %1$s</string>
+    <string name="payload_unavailable_dirtyfrag">\n\nDieser Kernel ist %1$s, den DirtyFrag (CVE-2026-43284) ebenfalls abdeckt, daher kann der Fallback stattdessen versuchen. Er lädt sein eigenes Kernel-Modul und benötigt den installierten Manager.</string>
+
+    <string name="ledger_dialog_title">Neustart erforderlich</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="export">Exportieren</string>
+    <string name="use_dirtyfrag">DirtyFrag verwenden</string>
+
+    <!-- Toasts / Sharing -->
+    <string name="log_copied">Log kopiert</string>
+    <string name="share_diagnostics_subject">Time My Galaxy Diagnose</string>
+    <string name="share_diagnostics_chooser">Diagnose teilen</string>
+
+    <!-- History -->
+    <string name="history_empty">Noch keine Durchläufe.\nEinen von der Exploit-Seite starten.</string>
+    <string name="clear_history_button">Verlauf löschen</string>
+    <string name="run_no_detail">Keine Details</string>
+    <string name="run_meta_duration">%1$ds</string>
+    <string name="run_meta_duration_empty">—</string>
+    <string name="run_meta_rev"> · Rev %1$d</string>
+    <string name="run_meta_root_ok">· Root aktiv</string>
+    <string name="run_meta_no_root"> · kein Root</string>
+    <string name="run_meta_manager_swapped"> · Manager getauscht</string>
+    <string name="run_meta_custom"> · benutzerdefiniert</string>
+
+    <!-- RunStore / block reason -->
+    <string name="block_reason">Dieser Boot hat bereits %1$s um %2$s gepflanzt.\n\nEin echter Neustart ist erforderlich, bevor erneut gepflanzt wird. Ein Soft Reboot ändert nicht die Kernel-Boot-ID und löscht dies nicht.</string>
+
+    <!-- DownloadMode statuses -->
+    <string name="dm_unsupported">Nicht auf dieser Firmware verfügbar</string>
+    <string name="dm_no_vault">Kein DMC-Tresor auf dieser Firmware</string>
+    <string name="dm_uid_failed">Konnte nicht auf System-UID wechseln</string>
+    <string name="dm_read_failed">Konnte den Tresor nicht lesen%1$s</string>
+    <string name="dm_write_failed">Der Tresor verweigerte den Schreibvorgang%1$s</string>
+    <string name="dm_verify_failed">Der Schreibvorgang hat nicht angehalten</string>
+    <string name="dm_malformed">Der Tresor-Eintrag hat eine unbekannte Form</string>
+    <string name="dm_bad_mode">Interner Fehler</string>
+    <string name="dm_no_answer_empty">Keine Antwort</string>
+    <string name="dm_unknown">Unbekannt (%1$s)</string>
+    <string name="dm_allowed">Erlaubt · lock=%1$d, maintenance=%2$d, at=%3$d</string>
+    <string name="dm_d2_blocked">D2 blockiert · lock=%1$d, maintenance=%2$d, at=%3$d</string>
+    <string name="dm_not_gated">Nicht blockiert · lock=%1$d, maintenance=%2$d, at=%3$d</string>
+    <string name="dm_not_authorized">Nicht autorisiert · lock=%1$d, maintenance=%2$d, at=%3$d</string>
+    <string name="dm_error_suffix"> (err %1$d)</string>
+</resources>

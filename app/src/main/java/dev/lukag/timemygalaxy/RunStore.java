@@ -121,18 +121,22 @@ final class RunStore {
                     json.optBoolean("custom", false));
         }
 
-        String meta() {
+        String meta(Context context) {
             StringBuilder out = new StringBuilder();
-            out.append(durationMs > 0 ? (durationMs / 1000) + "s" : "—");
-            if (rev > 0) {
-                out.append(" · rev ").append(rev);
+            if (durationMs > 0) {
+                out.append(context.getString(R.string.run_meta_duration, durationMs / 1000));
+            } else {
+                out.append(context.getString(R.string.run_meta_duration_empty));
             }
-            out.append(" · ").append(root ? "root ok" : "no root");
+            if (rev > 0) {
+                out.append(context.getString(R.string.run_meta_rev, rev));
+            }
+            out.append(context.getString(root ? R.string.run_meta_root_ok : R.string.run_meta_no_root));
             if (swapped) {
-                out.append(" · manager swapped");
+                out.append(context.getString(R.string.run_meta_manager_swapped));
             }
             if (custom) {
-                out.append(" · custom");
+                out.append(context.getString(R.string.run_meta_custom));
             }
             return out.toString();
         }
@@ -162,9 +166,7 @@ final class RunStore {
             return null;
         }
         String build = prefs.getString(KEY_BUILD, "unknown");
-        return "This boot already planted " + build + " at " + time(plantAt) + ".\n\n"
-                + "A real reboot is required before planting again. A soft reboot does not "
-                + "change the kernel boot id and does not clear this.";
+        return context.getString(R.string.block_reason, build, time(plantAt));
     }
 
     static void markPlanted(Context context, String build) {
